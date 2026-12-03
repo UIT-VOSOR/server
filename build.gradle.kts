@@ -4,7 +4,7 @@ plugins {
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
-group = "vorsor"
+group = "vosor"
 version = "0.0.1-SNAPSHOT"
 
 java {
@@ -25,6 +25,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("org.springframework.modulith:spring-modulith-starter-jpa")
+	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
@@ -39,5 +40,7 @@ dependencyManagement {
 }
 
 tasks.withType<Test> {
+	// Test không đi qua main(), nên đặt múi giờ JVM ở đây (xem ServerApplication)
+	systemProperty("user.timezone", "UTC")
 	useJUnitPlatform()
 }
