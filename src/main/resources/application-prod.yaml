@@ -1,0 +1,6 @@
+# Profile prod: PostgreSQL trên Supabase. Mọi giá trị lấy từ biến môi trường, không có mặc định.
+spring:
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USERNAME}
+    password: ${POSTGRES_PASSWORD}

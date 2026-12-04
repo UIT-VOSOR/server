@@ -38,3 +38,6 @@ out/
 
 ### CLAUDE
 CLAUDE.md
+
+### Biến môi trường local ###
+.env
