@@ -1,14 +1,20 @@
 spring:
   application:
     name: server
+  profiles:
+    # Chạy local mặc định là dev; môi trường triển khai đặt SPRING_PROFILES_ACTIVE=prod
+    default: dev
   datasource:
-    url: jdbc:postgresql://localhost:5432/postgres
-    username: ${POSTGRES_USERNAME:postgres}
-    password: ${POSTGRES_PASSWORD}
     driver-class-name: org.postgresql.Driver
   jpa:
+    hibernate:
+      # Schema chỉ thay đổi qua migration Flyway (db/migration)
+      ddl-auto: none
+    open-in-view: false
     properties:
       hibernate:
         jdbc:
           # Lưu và đọc thời gian theo UTC; client tự đổi sang giờ Việt Nam khi hiển thị
           time_zone: UTC
+  flyway:
+    locations: classpath:db/migration
