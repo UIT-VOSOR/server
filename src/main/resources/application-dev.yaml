@@ -4,3 +4,10 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${POSTGRES_USERNAME:postgres}
     password: ${POSTGRES_PASSWORD}
+
+vosor:
+  cors:
+    # Dev server của Web client và Web admin
+    allowed-origins:
+      - http://localhost:3000
+      - http://localhost:5173
