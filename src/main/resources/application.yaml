@@ -18,6 +18,14 @@ spring:
           time_zone: UTC
   flyway:
     locations: classpath:db/migration
+  modulith:
+    events:
+      # Event publication registry (outbox) dùng JPA, lưu ở bảng event_publication (migration V9).
+      # Sự kiện được ghi cùng giao dịch nghiệp vụ; listener chạy sau khi giao dịch commit.
+      # Khởi động lại: phát lại các publication chưa hoàn tất (listener phải idempotent).
+      republish-outstanding-events-on-restart: true
+      # Giữ bản ghi đã hoàn tất (completion_date) để tra cứu; dọn định kỳ bằng CompletedEventPublications
+      completion-mode: update
   data:
     web:
       pageable:
