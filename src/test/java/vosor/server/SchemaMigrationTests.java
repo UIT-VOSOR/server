@@ -49,7 +49,7 @@ class SchemaMigrationTests {
 				// moderation, notification
 				"violation_reports", "account_sanctions", "notifications",
 				// hạ tầng
-				"event_publication", "flyway_schema_history");
+				"event_publication", "shedlock", "flyway_schema_history");
 	}
 
 	@Test

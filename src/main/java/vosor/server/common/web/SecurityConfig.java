@@ -34,6 +34,9 @@ class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.requestMatchers("/error").permitAll()
+						// Healthcheck của Docker/nền tảng triển khai; endpoint actuator khác (metrics) chỉ cho ADMIN
+						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+						.requestMatchers("/actuator/**").hasRole("ADMIN")
 						.requestMatchers(ApiPaths.ADMIN_V1 + "/**").hasRole("ADMIN")
 						.anyRequest().authenticated());
 		return http.build();
