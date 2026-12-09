@@ -24,8 +24,18 @@ spring:
       # Sự kiện được ghi cùng giao dịch nghiệp vụ; listener chạy sau khi giao dịch commit.
       # Khởi động lại: phát lại các publication chưa hoàn tất (listener phải idempotent).
       republish-outstanding-events-on-restart: true
-      # Giữ bản ghi đã hoàn tất (completion_date) để tra cứu; dọn định kỳ bằng CompletedEventPublications
+      # Giữ bản ghi đã hoàn tất (completion_date) để tra cứu; dọn định kỳ theo vosor.events bên dưới
       completion-mode: update
+  task:
+    scheduling:
+      # Thread pool chạy @Scheduled; tăng khi có job dài chạy đồng thời
+      pool:
+        size: 4
+      thread-name-prefix: vosor-scheduler-
+      # Khi dừng ứng dụng, chờ job đang chạy kết thúc (khóa ShedLock được nhả đúng lúc)
+      shutdown:
+        await-termination: true
+        await-termination-period: 30s
   data:
     web:
       pageable:
@@ -34,6 +44,31 @@ spring:
         max-page-size: 100
         # Trả Page dưới dạng PagedModel: { "content": [...], "page": { size, number, totalElements, totalPages } }
         serialization-mode: via-dto
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # health: công khai cho healthcheck; metrics: chỉ ADMIN (SecurityConfig), xem vosor.scheduled.job*
+        include: health, metrics
+  endpoint:
+    health:
+      # Không lộ chi tiết (CSDL, ổ đĩa) cho người chưa đăng nhập
+      show-details: when-authorized
+      roles: ADMIN
+
+vosor:
+  scheduling:
+    # Múi giờ của biểu thức cron (JVM chạy UTC): @Scheduled(cron = "...", zone = "${vosor.scheduling.zone}")
+    zone: Asia/Ho_Chi_Minh
+    # Thời gian giữ khóa ShedLock tối đa nếu job không tự chỉ định (instance chết giữa chừng thì sau khoảng này
+    # instance khác mới chạy lại); tối thiểu để tránh chạy trùng khi đồng hồ các instance lệch nhau
+    default-lock-at-most-for: 10m
+    lock-at-least-for: 5s
+  events:
+    # Xóa event_publication đã hoàn tất cũ hơn khoảng này, chạy lúc 3 giờ sáng hằng ngày
+    completed-retention: 30d
+    cleanup-cron: "0 0 3 * * *"
 
 springdoc:
   swagger-ui:
