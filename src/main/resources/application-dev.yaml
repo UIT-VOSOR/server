@@ -4,6 +4,9 @@ spring:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/postgres}
     username: ${POSTGRES_USERNAME:postgres}
     password: ${POSTGRES_PASSWORD}
+  flyway:
+    # Thêm dữ liệu mẫu (lĩnh vực ban đầu) cho dev/test; prod chỉ chạy db/migration
+    locations: classpath:db/migration, classpath:db/seed
 
 vosor:
   cors:

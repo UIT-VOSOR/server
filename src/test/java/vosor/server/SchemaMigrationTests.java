@@ -14,7 +14,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Kiểm tra schema do migration Flyway dựng ra khớp với ERD: đủ bảng, enum và các ràng buộc CHECK.
+ * Kiểm tra schema do migration Flyway dựng ra khớp với ERD: đủ bảng, enum, dữ liệu mẫu và các ràng buộc
+ * (CHECK, unique index một phần, khóa ngoại tới lĩnh vực).
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -32,22 +33,23 @@ class SchemaMigrationTests {
 				""").query(String.class).list();
 
 		assertThat(tables).containsExactlyInAnyOrder(
-				// portfolio
-				"admins", "accounts", "sponsors", "organizers", "fields", "account_fields",
-				"verification_requests", "organization_warnings",
-				// marketplace
-				"programs", "program_fields", "proposals", "sponsorship_packages", "package_fields",
-				"contract_templates", "applications", "interests", "interest_packages",
-				// messaging
-				"conversations", "messages",
-				// bidding
-				"bidding_sessions", "bidding_invitations", "bids",
-				// deal, wallet
-				"deals", "contracts", "receipt_confirmations",
-				// postreport
-				"benefit_evidences", "benefit_completions", "surveys", "reviews",
-				// moderation, notification
-				"violation_reports", "account_sanctions", "notifications",
+				// account (Portfolio_Account)
+				"admins", "accounts", "auth_tokens", "volunteer_portfolios", "sponsor_portfolios", "fields",
+				"account_fields", "verification_requests", "verification_revocations", "warnings", "account_blocks",
+				// portfolio (Portfolio_Proposal_Package)
+				"proposals", "proposal_fields", "proposal_custom_fields", "packages", "package_items",
+				"package_fields", "package_custom_fields",
+				// marketplace (Marketplace_Post_Present)
+				"posts", "post_packages", "present_sessions", "present_session_packages", "comments",
+				"comment_reports", "connection_requests", "request_packages",
+				// negotiate (Negotiate_Chat)
+				"conversations", "conversation_participants", "messages", "negotiates", "negotiate_packages",
+				"contract_drafts", "checklist_items", "payment_orders", "payment_callbacks",
+				// postreport (Negotiate_Post_Report)
+				"post_reports", "review_forms", "review_questions", "review_submissions", "review_answers",
+				"post_report_evidences",
+				// administration (Admin_Notification)
+				"violation_reports", "report_actions", "notifications",
 				// hạ tầng
 				"event_publication", "shedlock", "flyway_schema_history");
 	}
@@ -58,67 +60,147 @@ class SchemaMigrationTests {
 				.query(String.class).list();
 
 		assertThat(enums).containsExactlyInAnyOrder(
-				"account_type", "account_status", "verification_status", "sanction_type", "org_warning_type",
-				"program_scale_level", "package_type", "proposal_source", "file_format", "request_status",
-				"bidding_subject_type", "participation_mode", "bidding_status", "deal_source", "deal_status",
-				"deal_completion_method", "completion_response", "report_target_type", "report_status",
-				"report_action", "notification_type");
+				"account_type", "account_status", "auth_token_purpose", "warning_reason", "verification_status",
+				"scale_level", "package_type", "open_status", "visibility", "present_status", "present_end_reason",
+				"request_direction", "request_source_type", "conversation_type", "negotiate_status",
+				"cancel_source", "complete_source", "checklist_item_type", "payment_order_status", "question_type",
+				"report_target_type", "report_status", "report_action_type", "notification_type");
 	}
 
 	@Test
-	void rejectsProgramEndingBeforeItStarts() {
-		long organizerId = insertOrganizer();
-
-		assertThatThrownBy(() -> jdbc.sql("""
-				insert into programs (organizer_id, name, start_date, end_date)
-				values (?, 'Chương trình', date '2027-03-10', date '2027-03-09')
-				""").param(organizerId).update())
-				.isInstanceOf(DataIntegrityViolationException.class)
-				.hasMessageContaining("programs_date_range_chk");
+	void seedsInitialFieldsForDevAndTest() {
+		assertThat(jdbc.sql("select name from fields").query(String.class).list())
+				.containsExactlyInAnyOrder("Tình nguyện", "Học thuật", "Nghệ thuật", "Thể thao");
 	}
 
 	@Test
-	void rejectsBiddingSessionLongerThan24Hours() {
-		long accountId = insertAccount("ORGANIZER");
-		long programId = insertProgram(insertOrganizer());
+	void rejectsDeletingFieldInUse() {
+		long fieldId = jdbc.sql("select id from fields where name = 'Thể thao'").query(Long.class).single();
+		jdbc.sql("insert into account_fields (account_id, field_id) values (?, ?)")
+				.params(insertAccount("VOLUNTEER"), fieldId).update();
 
-		assertThatThrownBy(() -> jdbc.sql("""
-				insert into bidding_sessions (owner_account_id, subject_type, program_id, title, start_at, end_at)
-				values (?, 'PROGRAM', ?, 'Phiên', timestamptz '2027-03-10 08:00Z', timestamptz '2027-03-11 08:01Z')
-				""").params(accountId, programId).update())
-				.isInstanceOf(DataIntegrityViolationException.class)
-				.hasMessageContaining("bidding_sessions_duration_chk");
+		assertViolates("delete from fields where id = " + fieldId, "account_fields_field_id_fkey");
 	}
 
 	@Test
-	void rejectsDealWhoseReferenceDoesNotMatchSource() {
-		long sponsorId = insertSponsor();
-		long organizerId = insertOrganizer();
-		long programId = insertProgram(organizerId);
-		long packageId = jdbc.sql("""
-				insert into sponsorship_packages (sponsor_id, name, type, value)
-				values (?, 'Gói', 'CASH', 10000000) returning id
-				""").param(sponsorId).query(Long.class).single();
+	void allowsDeletingUnusedField() {
+		assertThat(jdbc.sql("delete from fields where name = 'Nghệ thuật'").update()).isEqualTo(1);
+	}
 
-		assertThatThrownBy(() -> jdbc.sql("""
-				insert into deals (sponsor_id, organizer_id, program_id, package_id, source)
-				values (?, ?, ?, ?, 'APPLICATION')
-				""").params(sponsorId, organizerId, programId, packageId).update())
+	@Test
+	void rejectsProposalEndingBeforeItStarts() {
+		assertViolates("""
+				insert into proposals (volunteer_portfolio_id, name, start_date, end_date)
+				values (%d, 'Chương trình', date '2027-03-10', date '2027-03-09')
+				""".formatted(insertVolunteerPortfolio()), "proposals_date_range_chk");
+	}
+
+	@Test
+	void rejectsCashPackageWithoutAmount() {
+		assertViolates("""
+				insert into packages (sponsor_portfolio_id, name, type) values (%d, 'Gói', 'CASH')
+				""".formatted(insertSponsorPortfolio()), "packages_cash_amount_chk");
+	}
+
+	@Test
+	void rejectsWarningShorterThanSevenDays() {
+		assertViolates("""
+				insert into warnings (account_id, admin_id, message, started_at, expires_at)
+				values (%d, %d, 'Cảnh cáo', timestamptz '2027-03-01 00:00Z', timestamptz '2027-03-07 23:59Z')
+				""".formatted(insertAccount("VOLUNTEER"), insertAdmin()), "warnings_duration_chk");
+	}
+
+	@Test
+	void rejectsWarningWhoseReferenceDoesNotMatchReason() {
+		assertViolates("""
+				insert into warnings (account_id, admin_id, message, expires_at, reason)
+				values (%d, %d, 'Cảnh cáo', now() + interval '7 days', 'POST_DELETED')
+				""".formatted(insertAccount("VOLUNTEER"), insertAdmin()), "warnings_reason_ref_chk");
+	}
+
+	@Test
+	void rejectsEndedPresentSessionWithoutEndReason() {
+		assertViolates("""
+				insert into present_sessions (owner_account_id, caption, live_input_id, status)
+				values (%d, 'Present', 'live-1', 'ENDED')
+				""".formatted(insertAccount("SPONSOR")), "present_sessions_end_reason_chk");
+	}
+
+	@Test
+	void rejectsCommentWithoutTarget() {
+		assertViolates("""
+				insert into comments (account_id, content) values (%d, 'Bình luận')
+				""".formatted(insertAccount("SPONSOR")), "comments_target_chk");
+	}
+
+	@Test
+	void rejectsConnectionRequestWithMismatchedSource() {
+		long sponsorPortfolioId = insertSponsorPortfolio();
+		long proposalId = insertProposal(insertVolunteerPortfolio());
+		long postId = jdbc.sql("insert into posts (author_account_id, caption) values (?, 'Bài') returning id")
+				.param(insertAccount("SPONSOR")).query(Long.class).single();
+
+		assertViolates("""
+				insert into connection_requests (direction, proposal_id, sponsor_portfolio_id, source_type, source_post_id)
+				values ('INTEREST', %d, %d, 'PRESENT_SESSION', %d)
+				""".formatted(proposalId, sponsorPortfolioId, postId), "connection_requests_source_chk");
+	}
+
+	@Test
+	void rejectsInvalidNegotiateDecision() {
+		assertViolates("update negotiates set sponsor_decision = 2 where id = " + insertNegotiate(),
+				"negotiates_decision_chk");
+	}
+
+	@Test
+	void rejectsChecklistAmountOverLimit() {
+		assertViolates("""
+				insert into checklist_items (negotiate_id, type, description, amount)
+				values (%d, 'CASH', 'Tiền mặt', 200000001)
+				""".formatted(insertNegotiate()), "checklist_items_amount_chk");
+	}
+
+	@Test
+	void rejectsSecondPendingPaymentOrderForSameItem() {
+		long negotiateId = insertNegotiate();
+		long itemId = jdbc.sql("""
+				insert into checklist_items (negotiate_id, type, description, amount)
+				values (?, 'CASH', 'Tiền mặt', 1000000) returning id
+				""").param(negotiateId).query(Long.class).single();
+		insertPaymentOrder(negotiateId, itemId, "EXPIRED");
+		insertPaymentOrder(negotiateId, itemId, "PENDING");
+
+		assertThatThrownBy(() -> insertPaymentOrder(negotiateId, itemId, "PENDING"))
 				.isInstanceOf(DataIntegrityViolationException.class)
-				.hasMessageContaining("deals_source_ref_chk");
+				.hasMessageContaining("payment_orders_one_pending_per_item_uk");
+	}
+
+	@Test
+	void rejectsStarValueOutOfRange() {
+		assertViolates("""
+				insert into review_answers (review_submission_id, review_question_id, star_value) values (0, 0, 6)
+				""", "review_answers_star_value_chk");
 	}
 
 	@Test
 	void rejectsViolationReportWithMismatchedTarget() {
-		long reporterId = insertAccount("SPONSOR");
-		long targetAccountId = insertAccount("ORGANIZER");
-
-		assertThatThrownBy(() -> jdbc.sql("""
+		assertViolates("""
 				insert into violation_reports (reporter_account_id, target_type, target_account_id, reason)
-				values (?, 'PROGRAM', ?, 'Lý do')
-				""").params(reporterId, targetAccountId).update())
+				values (%d, 'POST', %d, 'Lý do')
+				""".formatted(insertAccount("SPONSOR"), insertAccount("VOLUNTEER")), "violation_reports_target_chk");
+	}
+
+	private void assertViolates(String sql, String constraintName) {
+		assertThatThrownBy(() -> jdbc.sql(sql).update())
 				.isInstanceOf(DataIntegrityViolationException.class)
-				.hasMessageContaining("violation_reports_target_chk");
+				.hasMessageContaining(constraintName);
+	}
+
+	private long insertAdmin() {
+		return jdbc.sql("""
+				insert into admins (email, password_hash, full_name)
+				values (gen_random_uuid() || '@vosor.test', 'hash', 'Quản trị viên') returning id
+				""").query(Long.class).single();
 	}
 
 	private long insertAccount(String accountType) {
@@ -128,21 +210,40 @@ class SchemaMigrationTests {
 				""").param(accountType).query(Long.class).single();
 	}
 
-	private long insertOrganizer() {
-		return jdbc.sql("insert into organizers (account_id, org_name) values (?, 'CLB') returning id")
-				.param(insertAccount("ORGANIZER")).query(Long.class).single();
+	private long insertVolunteerPortfolio() {
+		return jdbc.sql("insert into volunteer_portfolios (account_id, org_name) values (?, 'CLB') returning id")
+				.param(insertAccount("VOLUNTEER")).query(Long.class).single();
 	}
 
-	private long insertSponsor() {
-		return jdbc.sql("insert into sponsors (account_id, company_name) values (?, 'Công ty') returning id")
+	private long insertSponsorPortfolio() {
+		return jdbc.sql("insert into sponsor_portfolios (account_id, company_name) values (?, 'Công ty') returning id")
 				.param(insertAccount("SPONSOR")).query(Long.class).single();
 	}
 
-	private long insertProgram(long organizerId) {
+	private long insertProposal(long volunteerPortfolioId) {
 		return jdbc.sql("""
-				insert into programs (organizer_id, name, start_date) values (?, 'Chương trình', date '2027-03-10')
-				returning id
-				""").param(organizerId).query(Long.class).single();
+				insert into proposals (volunteer_portfolio_id, name, start_date)
+				values (?, 'Chương trình', date '2027-03-10') returning id
+				""").param(volunteerPortfolioId).query(Long.class).single();
+	}
+
+	private long insertNegotiate() {
+		long volunteerPortfolioId = insertVolunteerPortfolio();
+		long conversationId = jdbc.sql("insert into conversations (type) values ('NEGOTIATE') returning id")
+				.query(Long.class).single();
+		return jdbc.sql("""
+				insert into negotiates (conversation_id, proposal_id, sponsor_portfolio_id, volunteer_portfolio_id)
+				values (?, ?, ?, ?) returning id
+				""").params(conversationId, insertProposal(volunteerPortfolioId), insertSponsorPortfolio(),
+				volunteerPortfolioId).query(Long.class).single();
+	}
+
+	private void insertPaymentOrder(long negotiateId, long checklistItemId, String status) {
+		jdbc.sql("""
+				insert into payment_orders (negotiate_id, checklist_item_id, amount, status, app_trans_id,
+				    recipient_snapshot, expires_at)
+				values (?, ?, 1000000, cast(? as payment_order_status), gen_random_uuid()::text, '{}', now())
+				""").params(negotiateId, checklistItemId, status).update();
 	}
 
 }
