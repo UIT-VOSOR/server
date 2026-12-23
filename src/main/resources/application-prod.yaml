@@ -1,4 +1,4 @@
-# Profile prod: PostgreSQL trên Supabase. Mọi giá trị lấy từ biến môi trường, không có mặc định.
+# Profile prod: PostgreSQL 17 trên VPS cùng Backend (C-TEC-06). Mọi giá trị lấy từ biến môi trường, không có mặc định.
 spring:
   datasource:
     url: ${POSTGRES_URL}

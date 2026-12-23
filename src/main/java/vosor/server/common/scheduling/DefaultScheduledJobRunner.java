@@ -19,7 +19,9 @@ import vosor.server.common.ScheduledJobRunner;
  * Cài đặt {@link ScheduledJobRunner} không khóa (Backend chạy một instance, AD-07). Giám sát mỗi lần chạy qua:
  *
  * <ul>
- *   <li>log: bắt đầu (DEBUG), hoàn tất kèm thời lượng (INFO), lỗi (ERROR);
+ *   <li>log: bắt đầu (DEBUG), hoàn tất kèm thời lượng (INFO), lỗi (ERROR); mỗi dòng kèm cặp khóa – giá trị
+ *       {@code job}, {@code outcome}, {@code duration_ms}, xuất ra khi bật log có cấu trúc
+ *       ({@code logging.structured.format.console});
  *   <li>metric {@value #DURATION_METRIC} (timer, tag {@code job}, {@code outcome}): số lần chạy và thời lượng;
  *   <li>metric {@value #LAST_SUCCESS_METRIC} (gauge, tag {@code job}): thời điểm hoàn tất gần nhất (epoch giây),
  *       dùng để cảnh báo khi job lâu không chạy.
@@ -46,20 +48,34 @@ class DefaultScheduledJobRunner implements ScheduledJobRunner {
 	public Outcome run(String jobName, Runnable task) {
 		long start = System.nanoTime();
 		Outcome outcome;
-		log.debug("Job {} bắt đầu", jobName);
+		log.atDebug().addKeyValue("job", jobName).log("Job {} bắt đầu", jobName);
+		RuntimeException failure = null;
 		try {
 			task.run();
 			outcome = Outcome.COMPLETED;
 		}
 		catch (RuntimeException ex) {
 			outcome = Outcome.FAILED;
-			log.error("Job {} lỗi sau {} ms", jobName, TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start), ex);
+			failure = ex;
 		}
 
 		long elapsed = System.nanoTime() - start;
+		long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(elapsed);
 		if (outcome == Outcome.COMPLETED) {
-			log.info("Job {} hoàn tất sau {} ms", jobName, TimeUnit.NANOSECONDS.toMillis(elapsed));
+			log.atInfo()
+					.addKeyValue("job", jobName)
+					.addKeyValue("outcome", "completed")
+					.addKeyValue("duration_ms", elapsedMillis)
+					.log("Job {} hoàn tất sau {} ms", jobName, elapsedMillis);
 			lastSuccessOf(jobName).set(Instant.now().getEpochSecond());
+		}
+		else {
+			log.atError()
+					.addKeyValue("job", jobName)
+					.addKeyValue("outcome", "failed")
+					.addKeyValue("duration_ms", elapsedMillis)
+					.setCause(failure)
+					.log("Job {} lỗi sau {} ms", jobName, elapsedMillis);
 		}
 		Timer.builder(DURATION_METRIC)
 				.description("Các lần chạy tác vụ định kỳ")
