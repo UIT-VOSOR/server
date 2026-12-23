@@ -10,7 +10,6 @@ spring:
 
 vosor:
   cors:
-    # Dev server của Web client và Web admin
+    # Dev server của Web (Web client và Web admin chung một ứng dụng Next.js)
     allowed-origins:
       - http://localhost:3000
-      - http://localhost:5173

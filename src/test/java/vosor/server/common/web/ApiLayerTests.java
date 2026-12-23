@@ -1,14 +1,20 @@
 package vosor.server.common.web;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
+import com.jayway.jsonpath.JsonPath;
 import org.assertj.core.api.InstanceOfAssertFactories;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -23,6 +29,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,12 +39,16 @@ import org.springframework.web.bind.annotation.RestController;
 
 import vosor.server.common.ApiPaths;
 import vosor.server.common.BusinessException;
+import vosor.server.common.Cursor;
+import vosor.server.common.CursorPage;
+import vosor.server.common.CursorPageRequest;
 import vosor.server.common.ResourceNotFoundException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Lớp API chung: định dạng lỗi ProblemDetail, validation, phân trang/sắp xếp, CORS và phân vùng bảo mật.
+ * Lớp API chung: định dạng lỗi ProblemDetail, validation, phân trang (con trỏ cho API người dùng, page/size cho
+ * API quản trị), CORS và phân vùng bảo mật.
  */
 @WebMvcTest(controllers = { ApiLayerTests.SampleController.class, ApiLayerTests.SampleAdminController.class })
 @Import({ SecurityConfig.class, WebConfig.class, ProblemDetailSecurityHandler.class })
@@ -129,11 +140,70 @@ class ApiLayerTests {
 
 	@Nested
 	@WithMockUser
-	class Pagination {
+	class CursorPagination {
+
+		@Test
+		void pagesThroughAllRowsWithNextCursor() throws Exception {
+			String next = assertPage(ApiPaths.V1 + "/samples?size=2", List.of(5, 4));
+			next = assertPage(ApiPaths.V1 + "/samples?size=2&cursor=" + next, List.of(3, 2));
+
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples?size=2&cursor=" + next))
+					.hasStatusOk()
+					.bodyJson()
+					.hasPathSatisfying("$.content[*].id",
+							v -> v.assertThat().asInstanceOf(InstanceOfAssertFactories.LIST).containsExactly(1))
+					.hasPathSatisfying("$.nextCursor", v -> v.assertThat().isNull());
+		}
+
+		@Test
+		void sizeIsCappedAndDefaulted() {
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples/page-request?size=1000"))
+					.bodyText().isEqualTo("size=100,after=null");
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples/page-request"))
+					.bodyText().isEqualTo("size=20,after=null");
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples/page-request?size=0"))
+					.bodyText().isEqualTo("size=20,after=null");
+		}
+
+		@ParameterizedTest
+		@ValueSource(strings = { "not-base64!", "aGVsbG8", "eHx5" })
+		void invalidCursorIsBadRequest(String cursor) {
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples?cursor=" + cursor))
+					.hasStatus(HttpStatus.BAD_REQUEST)
+					.hasContentType(MediaType.APPLICATION_PROBLEM_JSON)
+					.bodyJson()
+					.hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("INVALID_CURSOR"));
+		}
+
+		@Test
+		void nonNumericSizeIsBadRequest() {
+			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples?size=abc"))
+					.hasStatus(HttpStatus.BAD_REQUEST)
+					.bodyJson()
+					.hasPathSatisfying("$.code", v -> v.assertThat().isEqualTo("BAD_REQUEST"));
+		}
+
+		private String assertPage(String uri, List<Integer> expectedIds) throws Exception {
+			MvcTestResult result = mvc.get().uri(uri).exchange();
+			assertThat(result)
+					.hasStatusOk()
+					.bodyJson()
+					.hasPathSatisfying("$.content[*].id",
+							v -> v.assertThat().asInstanceOf(InstanceOfAssertFactories.LIST)
+									.containsExactlyElementsOf(expectedIds))
+					.hasPathSatisfying("$.nextCursor", v -> v.assertThat().isNotNull());
+			return JsonPath.read(result.getResponse().getContentAsString(StandardCharsets.UTF_8), "$.nextCursor");
+		}
+
+	}
+
+	@Nested
+	@WithMockUser(roles = "ADMIN")
+	class AdminPagination {
 
 		@Test
 		void pageIsSerializedAsPagedModel() {
-			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples?page=1&size=2&sort=name,desc"))
+			assertThat(mvc.get().uri(ApiPaths.ADMIN_V1 + "/samples?page=1&size=2&sort=name,desc"))
 					.hasStatusOk()
 					.bodyJson()
 					.hasPathSatisfying("$.content[0]", v -> v.assertThat().isEqualTo("page=1,size=2,sort=name: DESC"))
@@ -145,10 +215,10 @@ class ApiLayerTests {
 
 		@Test
 		void pageSizeIsCappedAndDefaulted() {
-			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples?size=1000"))
+			assertThat(mvc.get().uri(ApiPaths.ADMIN_V1 + "/samples?size=1000"))
 					.bodyJson()
 					.hasPathSatisfying("$.page.size", v -> v.assertThat().isEqualTo(100));
-			assertThat(mvc.get().uri(ApiPaths.V1 + "/samples"))
+			assertThat(mvc.get().uri(ApiPaths.ADMIN_V1 + "/samples"))
 					.bodyJson()
 					.hasPathSatisfying("$.page.size", v -> v.assertThat().isEqualTo(20));
 		}
@@ -212,14 +282,38 @@ class ApiLayerTests {
 	record SampleRequest(@NotBlank String name, @Positive int quantity) {
 	}
 
+	record SampleRow(long id, Instant createdAt) {
+	}
+
+	/** 5 bản ghi, id 5 mới nhất; id 3 và 4 trùng created_at để kiểm tra phân định bằng id. */
+	static final List<SampleRow> ROWS = List.of(
+			new SampleRow(5, Instant.parse("2027-01-05T00:00:00Z")),
+			new SampleRow(4, Instant.parse("2027-01-04T00:00:00Z")),
+			new SampleRow(3, Instant.parse("2027-01-04T00:00:00Z")),
+			new SampleRow(2, Instant.parse("2027-01-02T00:00:00.123456Z")),
+			new SampleRow(1, Instant.parse("2027-01-01T00:00:00Z")));
+
 	@RestController
 	@Profile(PROFILE)
 	@RequestMapping(ApiPaths.V1 + "/samples")
 	static class SampleController {
 
+		/** Giả lập truy vấn keyset: (created_at, id) < con trỏ, mới nhất trước, đọc fetchSize bản. */
 		@GetMapping
-		Page<String> list(Pageable pageable) {
-			return new PageImpl<>(List.of(describe(pageable)), pageable, 5);
+		CursorPage<SampleRow> list(CursorPageRequest page) {
+			Comparator<SampleRow> order = Comparator.comparing(SampleRow::createdAt).thenComparing(SampleRow::id);
+			Cursor after = page.after();
+			List<SampleRow> rows = ROWS.stream()
+					.filter(row -> after == null
+							|| order.compare(row, new SampleRow(after.id(), after.createdAt())) < 0)
+					.limit(page.fetchSize())
+					.toList();
+			return CursorPage.of(rows, page, row -> new Cursor(row.createdAt(), row.id()));
+		}
+
+		@GetMapping("/page-request")
+		String pageRequest(CursorPageRequest page) {
+			return "size=%d,after=%s".formatted(page.size(), page.after());
 		}
 
 		@GetMapping("/{id}")
@@ -242,11 +336,6 @@ class ApiLayerTests {
 			return request.name();
 		}
 
-		private static String describe(Pageable pageable) {
-			return "page=%d,size=%d,sort=%s".formatted(pageable.getPageNumber(), pageable.getPageSize(),
-					pageable.getSort());
-		}
-
 	}
 
 	@RestController
@@ -255,8 +344,13 @@ class ApiLayerTests {
 	static class SampleAdminController {
 
 		@GetMapping
-		List<String> list() {
-			return List.of();
+		Page<String> list(Pageable pageable) {
+			return new PageImpl<>(List.of(describe(pageable)), pageable, 5);
+		}
+
+		private static String describe(Pageable pageable) {
+			return "page=%d,size=%d,sort=%s".formatted(pageable.getPageNumber(), pageable.getPageSize(),
+					pageable.getSort());
 		}
 
 	}
