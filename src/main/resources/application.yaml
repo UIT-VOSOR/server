@@ -39,7 +39,8 @@ spring:
   data:
     web:
       pageable:
-        # Phân trang chuẩn: ?page=0&size=20&sort=createdAt,desc (page bắt đầu từ 0)
+        # Chỉ cho API quản trị (/api/v1/admin): ?page=0&size=20&sort=createdAt,desc (page bắt đầu từ 0).
+        # API người dùng phân trang theo con trỏ (CursorPageRequest trong common).
         default-page-size: 20
         max-page-size: 100
         # Trả Page dưới dạng PagedModel: { "content": [...], "page": { size, number, totalElements, totalPages } }

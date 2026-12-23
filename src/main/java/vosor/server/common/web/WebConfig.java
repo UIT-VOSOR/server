@@ -9,13 +9,21 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.method.support.HandlerMethodArgumentResolver;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 /**
- * Cấu hình web dùng chung. CORS được Spring Security áp dụng qua bean {@link CorsConfigurationSource}.
+ * Cấu hình web dùng chung: CORS (Spring Security áp dụng qua bean {@link CorsConfigurationSource}) và tham số
+ * phân trang theo con trỏ {@link vosor.server.common.CursorPageRequest}.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CorsProperties.class)
-class WebConfig {
+class WebConfig implements WebMvcConfigurer {
+
+	@Override
+	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
+		resolvers.add(new CursorPageRequestArgumentResolver());
+	}
 
 	@Bean
 	CorsConfigurationSource corsConfigurationSource(CorsProperties properties) {

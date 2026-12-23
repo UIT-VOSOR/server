@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 /**
  * Lỗi nghiệp vụ có chủ đích, được trả về client dưới dạng {@code ProblemDetail}.
  *
- * <p>{@code code} là mã lỗi ổn định cho client xử lý (ví dụ {@code PROGRAM_NOT_FOUND}); {@code message} là
+ * <p>{@code code} là mã lỗi ổn định cho client xử lý (ví dụ {@code PROPOSAL_NOT_FOUND}); {@code message} là
  * mô tả cho người dùng và được đưa vào trường {@code detail}.
  */
 public class BusinessException extends RuntimeException {
