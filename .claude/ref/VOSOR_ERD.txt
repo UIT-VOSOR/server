@@ -628,7 +628,7 @@ Table checklist_items {
   quantity               integer             [note: 'Số lượng (hiện vật)']
   unit                   varchar(50)
   source_package_id      bigint              [ref: > packages.id, note: 'Package sinh ra mục này; NULL nếu thêm tay']
-  source_package_item_id bigint              [ref: > package_items.id, note: 'Hiện vật gốc, nếu có']
+  source_package_item_id bigint              [note: 'Hiện vật gốc, nếu có; về NULL khi hiện vật bị xóa khỏi Package (UC16), mục checklist giữ nguyên bản sao']
   is_received            boolean             [not null, default: false, note: 'CASH: hệ thống tự tick khi đơn PAID (UC30). IN_KIND: Volunteer tick / bỏ tick (UC41)']
   received_at            timestamptz         [note: 'Thời điểm tick; về NULL khi bỏ tick (chỉ IN_KIND)']
   created_by_account_id  bigint              [ref: > accounts.id, note: 'NULL khi hệ thống sinh']
@@ -665,6 +665,7 @@ Table payment_orders {
 }
 
 Ref: payment_orders.checklist_item_id > checklist_items.id [delete: set null]
+Ref: checklist_items.source_package_item_id > package_items.id [delete: set null]
 
 Table payment_callbacks {
   id               bigint      [pk, increment]

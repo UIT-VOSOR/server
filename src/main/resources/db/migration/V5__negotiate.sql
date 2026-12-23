@@ -95,7 +95,8 @@ create table checklist_items (
     unit                   varchar(50),
     -- NULL nếu thêm tay
     source_package_id      bigint references packages (id),
-    source_package_item_id bigint references package_items (id),
+    -- Về NULL khi hiện vật bị xóa khỏi Package (UC16); mục checklist giữ bản sao mô tả, số lượng
+    source_package_item_id bigint references package_items (id) on delete set null,
     is_received            boolean             not null default false,
     received_at            timestamptz,
     -- NULL khi hệ thống sinh

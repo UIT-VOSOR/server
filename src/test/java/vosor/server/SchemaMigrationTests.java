@@ -161,6 +161,28 @@ class SchemaMigrationTests {
 	}
 
 	@Test
+	void keepsChecklistItemWhenSourcePackageItemIsDeleted() {
+		long packageId = jdbc.sql("""
+				insert into packages (sponsor_portfolio_id, name, type) values (?, 'Gói', 'IN_KIND') returning id
+				""").param(insertSponsorPortfolio()).query(Long.class).single();
+		long packageItemId = jdbc.sql("""
+				insert into package_items (package_id, name, quantity) values (?, 'Áo', 5) returning id
+				""").param(packageId).query(Long.class).single();
+		long checklistItemId = jdbc.sql("""
+				insert into checklist_items (negotiate_id, type, description, quantity, source_package_id,
+				    source_package_item_id)
+				values (?, 'IN_KIND', 'Áo', 5, ?, ?) returning id
+				""").params(insertNegotiate(), packageId, packageItemId).query(Long.class).single();
+
+		jdbc.sql("delete from package_items where id = ?").param(packageItemId).update();
+
+		assertThat(jdbc.sql("""
+				select count(*) from checklist_items
+				where id = ? and source_package_item_id is null and source_package_id = ? and quantity = 5
+				""").params(checklistItemId, packageId).query(Long.class).single()).isEqualTo(1);
+	}
+
+	@Test
 	void rejectsSecondPendingPaymentOrderForSameItem() {
 		long negotiateId = insertNegotiate();
 		long itemId = jdbc.sql("""
