@@ -35,3 +35,10 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### CLAUDE
+CLAUDE.md
+.claude/
+
+### Biến môi trường local ###
+.env

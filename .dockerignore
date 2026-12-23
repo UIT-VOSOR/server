@@ -1,0 +1,14 @@
+.git
+.gradle
+.idea
+.vscode
+.claude
+build
+bin
+out
+*.iml
+.env
+CLAUDE.md
+HELP.md
+Dockerfile
+compose.yaml
