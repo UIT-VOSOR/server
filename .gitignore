@@ -38,7 +38,7 @@ out/
 
 ### CLAUDE
 CLAUDE.md
-.claude
+.claude/
 
 ### Biến môi trường local ###
 .env

@@ -15,7 +15,7 @@ public class TestcontainersConfiguration {
 	@Bean
 	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
-		// Cùng major version với Supabase và compose.yaml
+		// Cùng bản PostgreSQL 17 với compose.yaml và VPS
 		return new PostgreSQLContainer("postgres:17-alpine");
 	}
 

@@ -5,7 +5,7 @@
 # Biến môi trường đọc từ file .env (đã nằm trong .gitignore), xem .env.example.
 services:
   postgres:
-    # Cùng major version với Supabase
+    # PostgreSQL 17, cùng bản chạy trên VPS (C-TEC-06)
     image: postgres:17-alpine
     container_name: vosor-postgres
     environment:
