@@ -1,16 +1,21 @@
 // =====================================================================
 // VOSOR – Entity Relationship Diagram (DBML)
-// Nền tảng kết nối chương trình sinh viên và nhà tài trợ
+// Nền tảng kết nối Volunteer (tổ chức tình nguyện, BTC chương trình sinh viên)
+// và Sponsor (nhà tài trợ)
 // Hệ quản trị CSDL: PostgreSQL (Supabase)
-// Căn cứ: VOSOR BRD v0.4, Domain Model, Sơ đồ trạng thái Deal
+// Căn cứ: VOSOR BRD, SRS (cập nhật 23/12/2026: thanh toán ZaloPay Sandbox, trạng thái Pending của phiên Present), Domain Model,
+//         Sơ đồ trạng thái Negotiate
 // Xem trực quan: dán nội dung file vào https://dbdiagram.io
 // =====================================================================
 
 Project VOSOR {
   database_type: 'PostgreSQL'
   Note: '''
-  Cơ sở dữ liệu nền tảng VOSOR, chia theo module: Portfolio, Marketplace,
-  Bidding, Deal & Wallet, Post-Report, Kiểm duyệt & Thông báo.
+  Cơ sở dữ liệu nền tảng VOSOR, chia theo bounded context:
+  Portfolio (tài khoản, hồ sơ, Proposal, Package), Marketplace
+  (Post, Present, yêu cầu Apply/Interest) và Negotiate (Chat/Negotiate, hợp đồng, thanh toán,
+  Post-report); cộng nhóm Quản trị & Thông báo.
+  Recommendation và AI assistant chưa có bảng riêng.
   Quy ước: khóa chính id kiểu bigint; thời gian kiểu timestamptz;
   tiền tệ kiểu numeric(15,0) đơn vị VNĐ.
   '''
@@ -21,34 +26,37 @@ Project VOSOR {
 // =====================================================================
 
 Enum account_type {
-  SPONSOR   [note: 'Nhà tài trợ (NTT)']
-  ORGANIZER [note: 'Ban tổ chức (BTC)']
+  VOLUNTEER [note: 'Tổ chức tình nguyện / BTC chương trình sinh viên']
+  SPONSOR   [note: 'Nhà tài trợ']
 }
 
 Enum account_status {
-  ACTIVE  [note: 'Đang hoạt động']
-  BLOCKED [note: 'Bị chặn']
+  NORMAL  [note: 'Bình thường']
+  WARNED  [note: 'Bị cảnh cáo – có cảnh cáo đang hiệu lực']
+  BLOCKED [note: 'Bị chặn – chỉ còn quyền như Khách']
+}
+
+Enum auth_token_purpose {
+  EMAIL_VERIFICATION [note: 'Xác thực email khi đăng ký, hiệu lực 24 giờ (UC01)']
+  PASSWORD_RESET     [note: 'Đặt lại mật khẩu, hiệu lực 30 phút (UC03)']
+}
+
+Enum warning_reason {
+  MANUAL               [note: 'Quản trị viên cảnh cáo trực tiếp (UC37)']
+  VIOLATION_REPORT     [note: 'Khi xử lý báo cáo vi phạm (UC44)']
+  POST_DELETED         [note: 'Bắt buộc kèm khi Quản trị viên xóa bài đăng (BR01, UC38)']
+  PRESENT_VIOLATION    [note: 'Kèm khi Quản trị viên dừng hoặc xóa phiên Present vi phạm (BR01, UC38)']
+  VERIFICATION_REVOKED [note: 'Bắt buộc kèm khi thu hồi Verified (BR36, UC63)']
 }
 
 Enum verification_status {
   PENDING  [note: 'Chờ duyệt']
-  APPROVED [note: 'Đã duyệt']
-  REJECTED [note: 'Từ chối']
-}
-
-Enum sanction_type {
-  WARNING [note: 'Cảnh cáo']
-  BLOCK   [note: 'Chặn']
-  UNBLOCK [note: 'Bỏ chặn']
-}
-
-Enum org_warning_type {
-  TERMINATION_PRECEDENT [note: 'Có tiền lệ đơn phương chấm dứt thỏa thuận (BR16)']
-  LATE_BENEFIT          [note: 'Chậm trễ trả quyền lợi (BR19)']
+  ACCEPTED [note: 'Chấp nhận → isVerified = true']
+  DENIED   [note: 'Từ chối']
 }
 
 // Danh sách cấp quy mô có thể điều chỉnh theo nhu cầu nghiệp vụ
-Enum program_scale_level {
+Enum scale_level {
   SCHOOL        [note: 'Cấp trường']
   REGIONAL      [note: 'Cấp khu vực']
   NATIONAL      [note: 'Cấp quốc gia']
@@ -60,70 +68,89 @@ Enum package_type {
   IN_KIND [note: 'Hiện vật']
 }
 
-Enum proposal_source {
-  BUILDER [note: 'Tạo bằng Proposal Builder']
-  UPLOAD  [note: 'Upload file có sẵn']
+Enum open_status {
+  OPEN   [note: 'Mặc định; được đính kèm vào bài đăng, yêu cầu Apply/Interest']
+  CLOSED [note: 'Không đính kèm được (BR21, BR22)']
 }
 
-Enum file_format {
-  PDF
-  DOCX
+Enum visibility {
+  PUBLIC        [note: 'Công khai, kể cả Khách']
+  VERIFIED_ONLY [note: 'Chỉ tổ chức có isVerified = true']
+  ONLY_ME       [note: 'Chỉ mình tôi (ẩn bài)']
 }
 
-Enum request_status {
-  PENDING  [note: 'Chờ phản hồi']
-  ACCEPTED [note: 'Đã chấp nhận']
-  REJECTED [note: 'Đã từ chối']
+Enum present_status {
+  PENDING [note: 'Chờ Cloudflare báo đã nhận video, tối đa 15 phút kể từ created_at; chưa hiển thị trên Marketplace']
+  LIVE  [note: 'Đang diễn ra']
+  ENDED [note: 'Kết thúc']
 }
 
-Enum bidding_subject_type {
-  PROGRAM [note: 'Đấu giá cho một chương trình (chủ phiên là BTC, NTT chào gói tài trợ)']
-  PACKAGE [note: 'Đấu giá cho một gói tài trợ (chủ phiên là NTT, BTC chào proposal)']
+Enum present_end_reason {
+  OWNER_ENDED     [note: 'Chủ phiên tắt live']
+  CONNECTION_LOST [note: 'Mất kết nối']
+  ADMIN_STOPPED   [note: 'Quản trị viên dừng phiên vi phạm']
 }
 
-Enum participation_mode {
-  PUBLIC        [note: 'Công khai']
-  VERIFIED_ONLY [note: 'Chỉ tổ chức Verified']
-  INVITE_ONLY   [note: 'Chỉ tổ chức được mời']
+Enum request_direction {
+  APPLY    [note: 'Proposal P → Sponsor S']
+  INTEREST [note: 'Sponsor S → Proposal P']
 }
 
-Enum bidding_status {
-  UPCOMING [note: 'Chưa bắt đầu']
-  LIVE     [note: 'Đang diễn ra']
-  ENDED    [note: 'Đã kết thúc']
+Enum request_source_type {
+  POST        [note: 'Gửi qua bài đăng']
+  PRESENT_SESSION [note: 'Gửi qua phiên Present']
 }
 
-Enum deal_source {
-  APPLICATION [note: 'Từ Apply được chấp nhận']
-  INTEREST    [note: 'Từ Interest được chấp nhận']
-  BIDDING     [note: 'Từ lượt chào được chủ phiên chọn']
+Enum conversation_type {
+  STANDARD  [note: 'Kênh tự do giữa hai tổ chức, mỗi cặp một kênh (BR24)']
+  NEGOTIATE [note: 'Luồng tin nhắn riêng của một Negotiate']
 }
 
-Enum deal_status {
-  NEGOTIATING       [note: 'Đang thỏa thuận']
-  SIGNED            [note: 'Đã ký']
-  PAID              [note: 'Đã thanh toán']
-  DELIVERING_BENEFIT [note: 'Đang trả quyền lợi']
-  COMPLETED         [note: 'Hoàn tất']
-  CANCELLED         [note: 'Đã hủy (trước khi ký)']
-  TERMINATED        [note: 'Đã chấm dứt (sau khi ký)']
+Enum negotiate_status {
+  PENDING  [note: 'Đang đàm phán']
+  SIGNED   [note: 'Cả hai bên chọn Ký']
+  CANCEL   [note: 'Đã hủy – cặp P–S không bao giờ được ghép lại (BR32)']
+  COMPLETE [note: 'Hoàn tất']
 }
 
-Enum deal_completion_method {
-  SPONSOR_CONFIRMED [note: 'NTT xác nhận hoàn tất']
-  AUTO_OVERDUE      [note: 'Hệ thống tự hoàn tất khi quá hạn (BR19)']
+Enum cancel_source {
+  BOTH_PARTIES    [note: 'Cả hai bên cùng chọn Hủy (BR10)']
+  ADMIN           [note: 'Quản trị viên Cancel Negotiate bế tắc theo yêu cầu']
+  ACCOUNT_BLOCKED [note: 'Một bên bị chặn khi Negotiate còn Pending (BR03)']
 }
 
-Enum completion_response {
-  PENDING      [note: 'NTT chưa phản hồi']
-  CONFIRMED    [note: 'NTT xác nhận đủ quyền lợi']
-  INSUFFICIENT [note: 'NTT phản hồi chưa đủ']
+Enum complete_source {
+  BOTH_SUBMITTED  [note: 'Cả hai bên đã nộp post-report']
+  ADMIN_FORCED    [note: 'Quản trị viên ép Complete (BR19, BR26, BR29)']
+  ACCOUNT_BLOCKED [note: 'Một bên bị chặn khi Negotiate đang Signed (BR03)']
+}
+
+Enum checklist_item_type {
+  CASH    [note: 'Khoản hiện kim']
+  IN_KIND [note: 'Hiện vật']
+}
+
+Enum payment_order_status {
+  PENDING [note: 'Đã tạo, chờ thanh toán']
+  PAID    [note: 'ZaloPay xác nhận thành công']
+  EXPIRED [note: 'Hết hạn, chưa thanh toán']
+  FAILED  [note: 'Tạo đơn hoặc thanh toán lỗi']
+}
+
+Enum question_type {
+  STAR [note: 'Chấm sao 1–5']
+  TEXT [note: 'Trả lời bằng văn bản']
 }
 
 Enum report_target_type {
-  PROGRAM      [note: 'Bài đăng chương trình']
-  PACKAGE      [note: 'Bài đăng gói tài trợ']
-  ORGANIZATION [note: 'Tổ chức']
+  PORTFOLIO            [note: 'Portfolio vi phạm']
+  POST                 [note: 'Bài đăng vi phạm']
+  PRESENT_SESSION      [note: 'Phiên Present vi phạm']
+  POST_REPORT_ANSWER   [note: 'Văn bản đánh giá vi phạm (BR26)']
+  POST_REPORT_EVIDENCE [note: 'Hình ảnh minh chứng vi phạm (BR26)']
+  MISSING_FORM         [note: 'Đối tác không soạn form đánh giá (BR29)']
+  POST_REPORT_OVERDUE  [note: 'Post-report quá hạn hoàn tất mà chưa đủ ba phần (BR02, BR19)']
+  NEGOTIATE_DEADLOCK   [note: 'Negotiate bế tắc cần Cancel (BR10)']
 }
 
 Enum report_status {
@@ -132,30 +159,38 @@ Enum report_status {
   DISMISSED [note: 'Bỏ qua']
 }
 
-Enum report_action {
-  HIDE_POST [note: 'Ẩn bài đăng']
-  WARN      [note: 'Cảnh cáo tổ chức']
-  BLOCK     [note: 'Chặn tổ chức']
-  NONE      [note: 'Không xử lý']
+Enum report_action_type {
+  WARN                    [note: 'Cảnh cáo tổ chức']
+  BLOCK                   [note: 'Chặn tổ chức']
+  DELETE_POST             [note: 'Xóa bài đăng']
+  STOP_PRESENT_SESSION    [note: 'Dừng phiên Present đang live']
+  DELETE_PRESENT_SESSION  [note: 'Xóa phiên Present']
+  DELETE_POST_REPORT_PART [note: 'Xóa phần vi phạm trong post-report']
+  FORCE_COMPLETE          [note: 'Ép Complete Negotiate']
+  CANCEL_NEGOTIATE        [note: 'Cancel Negotiate đang Pending']
 }
 
 Enum notification_type {
-  NEW_APPLICATION
-  APPLICATION_RESULT
-  NEW_INTEREST
-  INTEREST_RESULT
+  NEW_REQUEST
+  NEGOTIATE_MATCHED
+  PARTNER_DECISION
+  NEGOTIATE_UPDATE
   NEW_MESSAGE
-  BIDDING_INVITATION
-  BIDDING_STARTED
-  BIDDING_RESULT
-  DEAL_UPDATE
+  NEW_COMMENT
+  COMMENT_REPORTED
+  PRESENT_ENDED
+  PRESENT_CANCELLED [note: 'Yêu cầu mở phiên Present bị hủy sau 15 phút chưa nhận được video (UC24)']
+  POST_REPORT_OPENED
+  POST_REPORT_RESUBMIT
   VERIFICATION_RESULT
+  VERIFICATION_REVOKED
+  WARNING
+  BLOCK
   REPORT_RESULT
-  SANCTION
 }
 
 // =====================================================================
-// MODULE PORTFOLIO – Tài khoản, hồ sơ tổ chức, xác minh
+// PORTFOLIO – Tài khoản, hồ sơ, xác minh, cảnh cáo, chặn
 // =====================================================================
 
 Table admins {
@@ -170,34 +205,40 @@ Table admins {
 }
 
 Table accounts {
-  id            bigint         [pk, increment]
-  email         varchar(255)   [not null, unique, note: 'Email đăng nhập']
-  password_hash varchar(255)   [not null]
-  account_type  account_type   [not null, note: 'NTT hoặc BTC, chọn khi đăng ký (UC01)']
-  status        account_status [not null, default: 'ACTIVE']
-  is_verified   boolean        [not null, default: false, note: 'Tick xanh Verified']
-  verified_at   timestamptz
-  created_at    timestamptz    [not null, default: `now()`]
-  updated_at    timestamptz    [not null, default: `now()`]
-  Note: 'Mỗi tổ chức có đúng một tài khoản'
+  id                      bigint         [pk, increment]
+  email                   varchar(255)   [not null, unique, note: 'Email đăng nhập']
+  password_hash           varchar(255)   [not null]
+  account_type            account_type   [not null, note: 'Volunteer hoặc Sponsor, chọn khi đăng ký (UC01)']
+  email_verified_at       timestamptz    [note: 'Thời điểm xác thực email qua link; NULL = chưa xác thực, chưa đăng nhập được (UC01, UC02)']
+  status                  account_status [not null, default: 'NORMAL', note: 'Hệ thống cập nhật theo warnings / account_blocks (BR33)']
+  is_verified             boolean        [not null, default: false, note: 'Tick xanh Verified']
+  verified_at             timestamptz
+  created_at              timestamptz    [not null, default: `now()`]
+  updated_at              timestamptz    [not null, default: `now()`]
+  Note: 'Mỗi tổ chức có đúng một tài khoản và một portfolio. Mật khẩu ít nhất 8 ký tự, gồm chữ và số (kiểm tra ở tầng ứng dụng).'
 }
 
-Table sponsors {
-  id            bigint       [pk, increment]
-  account_id    bigint       [not null, unique, ref: - accounts.id]
-  company_name  varchar(255) [not null, note: 'Tên công ty']
-  tax_code      varchar(20)  [unique, note: 'Mã số thuế doanh nghiệp']
-  address       varchar(500) [note: 'Địa chỉ']
-  contact_phone varchar(20)  [note: 'Phương thức liên lạc']
-  contact_email varchar(255) [note: 'Phương thức liên lạc']
-  description   text
-  logo_url      varchar(500)
-  created_at    timestamptz  [not null, default: `now()`]
-  updated_at    timestamptz  [not null, default: `now()`]
-  Note: 'Portfolio Nhà tài trợ. Lịch sử tài trợ suy ra từ bảng deals.'
+Table auth_tokens {
+  id         bigint             [pk, increment]
+  account_id bigint             [not null, ref: > accounts.id]
+  purpose    auth_token_purpose [not null]
+  token_hash varchar(255)       [not null, unique, note: 'Chỉ lưu bản băm của token trong link']
+  expires_at timestamptz        [not null, note: 'EMAIL_VERIFICATION: +24 giờ; PASSWORD_RESET: +30 phút']
+  used_at    timestamptz        [note: 'Link dùng một lần; khác NULL là đã dùng']
+  created_at timestamptz        [not null, default: `now()`]
+  Note: 'Token của link xác thực email (UC01) và link đặt lại mật khẩu (UC03)'
 }
 
-Table organizers {
+Table verification_revocations {
+  id         bigint      [pk, increment]
+  account_id bigint      [not null, ref: > accounts.id]
+  admin_id   bigint      [not null, ref: > admins.id]
+  warning_id bigint      [not null, unique, ref: - warnings.id, note: 'Cảnh cáo bắt buộc đi kèm (BR36)']
+  revoked_at timestamptz [not null, default: `now()`]
+  Note: 'Lịch sử thu hồi Verified (UC63): isVerified chuyển về false'
+}
+
+Table volunteer_portfolios {
   id            bigint       [pk, increment]
   account_id    bigint       [not null, unique, ref: - accounts.id]
   org_name      varchar(255) [not null, note: 'Tên tổ chức']
@@ -210,14 +251,32 @@ Table organizers {
   logo_url      varchar(500)
   created_at    timestamptz  [not null, default: `now()`]
   updated_at    timestamptz  [not null, default: `now()`]
-  Note: 'Portfolio Ban tổ chức. Lịch sử tổ chức chương trình suy ra từ bảng programs.'
+  Note: 'Portfolio Volunteer. Lịch sử tổ chức chương trình suy ra từ proposals/negotiates; Lịch sử cảnh cáo từ bảng warnings.'
+}
+
+Table sponsor_portfolios {
+  id            bigint       [pk, increment]
+  account_id    bigint       [not null, unique, ref: - accounts.id]
+  company_name  varchar(255) [not null, note: 'Tên công ty']
+  tax_code      varchar(20)  [unique, note: 'Mã số thuế doanh nghiệp']
+  address       varchar(500) [note: 'Địa chỉ']
+  contact_phone varchar(20)  [note: 'Phương thức liên lạc']
+  contact_email varchar(255) [note: 'Phương thức liên lạc']
+  description   text
+  logo_url      varchar(500)
+  created_at    timestamptz  [not null, default: `now()`]
+  updated_at    timestamptz  [not null, default: `now()`]
+  Note: 'Portfolio Sponsor. Lịch sử tài trợ suy ra từ negotiates; Lịch sử cảnh cáo từ bảng warnings.'
 }
 
 Table fields {
   id          bigint       [pk, increment]
   name        varchar(255) [not null, unique]
   description varchar(500)
-  Note: 'Danh mục lĩnh vực cố định, chỉ nhà phát triển chỉnh sửa (BR04)'
+  created_by  bigint       [ref: > admins.id]
+  created_at  timestamptz  [not null, default: `now()`]
+  updated_at  timestamptz  [not null, default: `now()`]
+  Note: 'Danh mục lĩnh vực do Quản trị viên quản lý (BR04, UC64). Chỉ xóa được lĩnh vực chưa được tổ chức, Proposal hay Package nào sử dụng.'
 }
 
 Table account_fields {
@@ -230,151 +289,278 @@ Table account_fields {
 }
 
 Table verification_requests {
-  id            bigint              [pk, increment]
-  account_id    bigint              [not null, ref: > accounts.id]
-  message       text                [note: 'Nội dung tổ chức gửi kèm yêu cầu']
-  status        verification_status [not null, default: 'PENDING']
-  reviewed_by   bigint              [ref: > admins.id]
-  reviewed_at   timestamptz
-  reject_reason text
-  created_at    timestamptz         [not null, default: `now()`]
+  id          bigint              [pk, increment]
+  account_id  bigint              [not null, ref: > accounts.id]
+  message     text                [note: 'Nội dung tổ chức gửi kèm yêu cầu']
+  status      verification_status [not null, default: 'PENDING']
+  reviewed_by bigint              [ref: > admins.id]
+  reviewed_at timestamptz
+  deny_reason text
+  created_at  timestamptz         [not null, default: `now()`]
   Note: 'Yêu cầu gắn tick xanh (UC05, UC39). Việc xác thực thực hiện ngoài nền tảng.'
 }
 
-Table organization_warnings {
-  id         bigint           [pk, increment]
-  account_id bigint           [not null, ref: > accounts.id]
-  type       org_warning_type [not null]
-  deal_id    bigint           [not null, ref: > deals.id, note: 'Deal phát sinh cảnh báo']
-  created_at timestamptz      [not null, default: `now()`]
-  expires_at timestamptz      [not null, note: 'created_at + 1 năm']
-  Note: 'Cảnh báo hiển thị trong mục báo cáo của tổ chức trong 1 năm (BR16, BR19)'
+Table warnings {
+  id                  bigint      [pk, increment]
+  account_id          bigint      [not null, ref: > accounts.id, note: 'Tổ chức bị cảnh cáo']
+  admin_id            bigint      [not null, ref: > admins.id]
+  message             text        [not null, note: 'Lời cảnh cáo bằng văn bản, hiển thị công khai']
+  started_at          timestamptz [not null, default: `now()`]
+  expires_at          timestamptz [not null, note: 'Do Quản trị viên đặt; expires_at - started_at >= 7 ngày']
+  removed_at          timestamptz [note: 'Quản trị viên gỡ thủ công, chỉ sau 7 ngày kể từ started_at']
+  removed_by          bigint      [ref: > admins.id]
+  reason              warning_reason [not null, default: 'MANUAL']
+  violation_report_id bigint      [ref: > violation_reports.id, note: 'Khi reason = VIOLATION_REPORT']
+  post_id             bigint      [ref: > posts.id, note: 'Khi reason = POST_DELETED']
+  present_session_id  bigint      [ref: > present_sessions.id, note: 'Khi reason = PRESENT_VIOLATION']
+  Note: '''
+  Cảnh cáo và Lịch sử cảnh cáo (BR34, BR35, UC37). Còn hiệu lực khi removed_at IS NULL và now() < expires_at.
+  Không giới hạn tính năng của tổ chức.
+  '''
+}
+
+Table account_blocks {
+  id                  bigint      [pk, increment]
+  account_id          bigint      [not null, ref: > accounts.id]
+  admin_id            bigint      [not null, ref: > admins.id]
+  reason              text        [not null, note: 'Lý do, gửi kèm email cho đối tác của các Negotiate bị ảnh hưởng']
+  blocked_at          timestamptz [not null, default: `now()`]
+  unblocked_at        timestamptz
+  unblocked_by        bigint      [ref: > admins.id]
+  violation_report_id bigint      [ref: > violation_reports.id]
+  present_session_id  bigint      [ref: > present_sessions.id, note: 'Chặn chủ phiên khi dừng / xóa phiên Present vi phạm (BR01)']
+  Note: 'Lịch sử chặn / bỏ chặn (UC37, BR03). Khi chặn: Negotiate PENDING → CANCEL, SIGNED → COMPLETE.'
 }
 
 // =====================================================================
-// MODULE MARKETPLACE – Chương trình, gói tài trợ, Apply, Interest, chat
+// PORTFOLIO – Proposal, Package, trường tùy biến
 // =====================================================================
 
-Table programs {
-  id                 bigint              [pk, increment]
-  organizer_id       bigint              [not null, ref: > organizers.id]
-  name               varchar(255)        [not null]
-  description        text
-  start_date         date                [not null, note: 'Ngày bắt đầu diễn ra chương trình']
-  end_date           date                [note: 'Ngày kết thúc; NULL nếu diễn ra trong một ngày. end_date >= start_date']
-  scale_participants integer             [note: 'Số người tham gia dự kiến']
-  scale_level        program_scale_level [note: 'Cấp quy mô']
-  required_budget    numeric(15,0)       [note: 'Ngân sách yêu cầu (VNĐ)']
-  offered_benefits   text                [note: 'Quyền lợi có thể cung cấp (văn bản tự do)']
-  is_hidden          boolean             [not null, default: false, note: 'Admin ẩn (BR01)']
-  hidden_reason      text
-  hidden_by          bigint              [ref: > admins.id]
-  hidden_at          timestamptz
-  deleted_at         timestamptz         [note: 'Xóa mềm (UC12), giữ dữ liệu cho Deal cũ']
-  created_at         timestamptz         [not null, default: `now()`]
-  updated_at         timestamptz         [not null, default: `now()`]
-  Note: 'Chương trình do BTC đăng, hiển thị ngay khi đăng'
+Table proposals {
+  id                     bigint        [pk, increment]
+  volunteer_portfolio_id bigint        [not null, ref: > volunteer_portfolios.id]
+  name                   varchar(255)  [not null, note: 'Tên chương trình']
+  description            text
+  participant_count      integer       [note: 'Số lượng tham gia']
+  scale_level            scale_level   [note: 'Cấp quy mô']
+  location               varchar(500)  [note: 'Địa điểm']
+  start_date             date          [not null, note: 'Ngày bắt đầu tổ chức']
+  end_date               date          [note: 'Ngày kết thúc; NULL nếu diễn ra trong một ngày. end_date >= start_date']
+  required_budget        numeric(15,0) [note: 'Ngân sách cần (VNĐ)']
+  offered_benefits       text          [note: 'Quyền lợi có thể cung cấp']
+  status                 open_status   [not null, default: 'OPEN']
+  created_at             timestamptz   [not null, default: `now()`]
+  updated_at             timestamptz   [not null, default: `now()`]
+  Note: '''
+  Thông tin một chương trình do Volunteer tổ chức (UC10–UC12, UC52).
+  Chỉ xóa được khi chưa từng được đính kèm (BR31); ngược lại chỉ chuyển CLOSED.
+  Tự CLOSED khi có ≥1 Negotiate liên kết SIGNED và không còn Negotiate liên kết PENDING;
+  đã CLOSED thì phải mở lại thủ công (BR22).
+  '''
 }
 
-Table program_fields {
-  program_id bigint [not null, ref: > programs.id]
-  field_id   bigint [not null, ref: > fields.id]
+Table proposal_fields {
+  proposal_id bigint [not null, ref: > proposals.id]
+  field_id    bigint [not null, ref: > fields.id]
   indexes {
-    (program_id, field_id) [pk]
+    (proposal_id, field_id) [pk]
   }
 }
 
-Table proposals {
-  id          bigint          [pk, increment]
-  program_id  bigint          [not null, ref: > programs.id]
-  title       varchar(255)    [not null]
-  source      proposal_source [not null]
-  file_url    varchar(500)    [not null]
-  file_format file_format     [not null]
-  created_at  timestamptz     [not null, default: `now()`]
-  Note: 'Proposal của chương trình (UC13, UC14)'
+Table proposal_custom_fields {
+  id          bigint       [pk, increment]
+  proposal_id bigint       [not null, ref: > proposals.id]
+  label       varchar(255) [not null, note: 'Tên trường']
+  value       text         [note: 'Nội dung (văn bản)']
+  sort_order  smallint     [not null, default: 0]
+  Note: 'Trường tùy biến của Proposal: cặp tên – nội dung văn bản'
 }
 
-Table sponsorship_packages {
-  id                 bigint        [pk, increment]
-  sponsor_id         bigint        [not null, ref: > sponsors.id]
-  name               varchar(255)  [not null]
-  description        text
-  type               package_type  [not null, note: 'Hiện kim / Hiện vật']
-  value              numeric(15,0) [not null, note: 'Giá trị (VNĐ); hiện vật là giá trị ước tính']
-  expected_benefits  text          [note: 'Quyền lợi mong muốn nhận (văn bản tự do)']
-  is_hidden          boolean       [not null, default: false]
-  hidden_reason      text
-  hidden_by          bigint        [ref: > admins.id]
-  hidden_at          timestamptz
-  deleted_at         timestamptz
-  created_at         timestamptz   [not null, default: `now()`]
-  updated_at         timestamptz   [not null, default: `now()`]
-  Note: 'Gói tài trợ do NTT đăng'
+Table packages {
+  id                   bigint        [pk, increment]
+  sponsor_portfolio_id bigint        [not null, ref: > sponsor_portfolios.id]
+  name                 varchar(255)  [not null]
+  description          text
+  type                 package_type  [not null, note: 'Hiện kim / Hiện vật']
+  cash_amount          numeric(15,0) [note: 'Số tiền (VNĐ), bắt buộc khi type = CASH']
+  expected_benefits    text          [note: 'Quyền lợi mong muốn nhận']
+  status               open_status   [not null, default: 'OPEN', note: 'Đóng/mở hoàn toàn thủ công (BR22)']
+  created_at           timestamptz   [not null, default: `now()`]
+  updated_at           timestamptz   [not null, default: `now()`]
+  Note: '''
+  Gói tài trợ của Sponsor (UC15–UC17, UC52). Gói hiện vật: danh sách trong package_items,
+  tổng giá trị = tổng estimated_value. Chỉ xóa được khi chưa từng được đính kèm (BR31).
+  '''
+}
+
+Table package_items {
+  id              bigint        [pk, increment]
+  package_id      bigint        [not null, ref: > packages.id]
+  name            varchar(255)  [not null, note: 'Tên hiện vật']
+  quantity        integer       [not null]
+  unit            varchar(50)   [note: 'Đơn vị (chai, áo, bộ…)']
+  estimated_value numeric(15,0) [note: 'Giá trị ước tính (VNĐ)']
+  sort_order      smallint      [not null, default: 0]
+  Note: 'Danh sách hiện vật của Package loại IN_KIND'
 }
 
 Table package_fields {
-  package_id bigint [not null, ref: > sponsorship_packages.id]
+  package_id bigint [not null, ref: > packages.id]
   field_id   bigint [not null, ref: > fields.id]
   indexes {
     (package_id, field_id) [pk]
   }
 }
 
-Table contract_templates {
-  id          bigint       [pk, increment]
-  sponsor_id  bigint       [not null, ref: > sponsors.id]
-  name        varchar(255) [not null]
-  description text
-  file_url    varchar(500) [not null]
-  deleted_at  timestamptz
-  created_at  timestamptz  [not null, default: `now()`]
-  updated_at  timestamptz  [not null, default: `now()`]
-  Note: 'Contract Vault của NTT (UC18)'
+Table package_custom_fields {
+  id         bigint       [pk, increment]
+  package_id bigint       [not null, ref: > packages.id]
+  label      varchar(255) [not null, note: 'Tên trường']
+  value      text         [note: 'Nội dung (văn bản)']
+  sort_order smallint     [not null, default: 0]
+  Note: 'Trường tùy biến của Package: cặp tên – nội dung văn bản'
 }
 
-Table applications {
-  id           bigint         [pk, increment]
-  package_id   bigint         [not null, ref: > sponsorship_packages.id]
-  proposal_id  bigint         [not null, ref: > proposals.id, note: 'Proposal gửi kèm; xác định chương trình và BTC']
-  message      text
-  status       request_status [not null, default: 'PENDING']
-  responded_at timestamptz
-  created_at   timestamptz    [not null, default: `now()`]
-  Note: 'BTC Apply vào gói tài trợ (UC19, UC20)'
+// =====================================================================
+// MARKETPLACE – Post, Present, bình luận
+// =====================================================================
+
+Table posts {
+  id                bigint      [pk, increment]
+  author_account_id bigint      [not null, ref: > accounts.id]
+  caption           text        [not null]
+  visibility        visibility  [not null, default: 'PUBLIC', note: 'Quyền xem (BR05)']
+  proposal_id       bigint      [ref: > proposals.id, note: 'Bài của Volunteer: đúng một Proposal OPEN']
+  deleted_at        timestamptz [note: 'Xóa mềm, giữ nguồn của các yêu cầu đã gửi']
+  deleted_by_admin  bigint      [ref: > admins.id, note: 'Khác NULL khi Quản trị viên xóa bài vi phạm, bắt buộc kèm cảnh cáo chủ bài (BR01)']
+  created_at        timestamptz [not null, default: `now()`]
+  updated_at        timestamptz [not null, default: `now()`]
+  Note: 'Bài đăng Marketplace (UC51, UC57, UC58). Bài của Sponsor đính kèm Package qua post_packages.'
 }
 
-Table interests {
-  id                  bigint         [pk, increment]
-  sponsor_id          bigint         [not null, ref: > sponsors.id]
-  program_id          bigint         [not null, ref: > programs.id]
-  message             text
-  status              request_status [not null, default: 'PENDING']
-  accepted_package_id bigint         [ref: > sponsorship_packages.id, note: 'Gói duy nhất BTC chọn khi chấp nhận']
-  responded_at        timestamptz
-  created_at          timestamptz    [not null, default: `now()`]
-  Note: 'NTT gửi Interest tới chương trình (UC21, UC22)'
-}
-
-Table interest_packages {
-  interest_id bigint [not null, ref: > interests.id]
-  package_id  bigint [not null, ref: > sponsorship_packages.id]
+Table post_packages {
+  post_id    bigint [not null, ref: > posts.id]
+  package_id bigint [not null, ref: > packages.id]
   indexes {
-    (interest_id, package_id) [pk]
+    (post_id, package_id) [pk]
   }
-  Note: 'Các gói tài trợ NTT đề xuất kèm Interest'
+  Note: 'Bài của Sponsor: một hoặc nhiều Package OPEN'
 }
+
+Table present_sessions {
+  id                   bigint             [pk, increment]
+  owner_account_id     bigint             [not null, ref: > accounts.id, note: 'Chủ phiên; chỉ tạo trên Web']
+  caption              text               [not null, note: 'Không sửa được sau khi bắt đầu live (BR05, BR30)']
+  visibility           visibility         [not null, default: 'PUBLIC', note: 'Quyền xem như bài đăng; không sửa được sau khi bắt đầu live']
+  proposal_id          bigint             [ref: > proposals.id, note: 'Chủ phiên là Volunteer: đúng một Proposal OPEN']
+  status               present_status     [not null, default: 'PENDING']
+  live_input_id        varchar(64)        [not null, unique, note: 'Mã Live Input của Cloudflare Stream. Backend dùng để tìm phiên khi Cloudflare báo đã nhận video, để dừng phiên và xóa bản ghi video']
+  started_at           timestamptz        [note: 'Để trống khi PENDING; ghi khi chuyển sang LIVE. Không đặt lịch trước; không giới hạn thời lượng (BR05)']
+  ended_at             timestamptz
+  end_reason           present_end_reason [note: 'Khác NULL khi status = ENDED']
+  stopped_by_admin     bigint             [ref: > admins.id, note: 'Khi end_reason = ADMIN_STOPPED']
+  recording_url        varchar(500)       [note: 'Bản ghi video; chỉ Quản trị viên xem lại (BR38)']
+  recording_expires_at timestamptz        [note: 'ended_at + 14 ngày; hết hạn thì tự xóa video']
+  recording_deleted_at timestamptz        [note: 'Thời điểm video bị xóa; bình luận và danh sách yêu cầu vẫn giữ']
+  deleted_at           timestamptz        [note: 'Chỉ Quản trị viên xóa phiên vi phạm; chủ phiên không tự xóa (BR30)']
+  deleted_by_admin     bigint             [ref: > admins.id, note: 'Dừng / xóa phiên vi phạm bắt buộc kèm Cảnh cáo hoặc Chặn chủ phiên (BR01)']
+  created_at           timestamptz        [not null, default: `now()`, note: 'Lúc chủ phiên nhấn “Bắt đầu live”; mốc tính 15 phút chờ video']
+  Note: '''
+  Phiên Present – giới thiệu trực tiếp bằng livestream video (UC24–UC27, UC38).
+  Tạo ở trạng thái PENDING, chuyển LIVE khi Cloudflare báo đã nhận video. Quá 15 phút kể từ created_at
+  mà chưa nhận được video thì xóa bản ghi (cùng present_session_packages) và báo cho chủ phiên.
+  Kết thúc khi chủ phiên tắt live, mất kết nối hoặc Quản trị viên dừng.
+  Sau khi kết thúc: chủ phiên xem lại bình luận và danh sách yêu cầu (không gồm video);
+  người xem khác không xem lại được (BR38). Chủ phiên là Sponsor thì đính kèm Package qua present_session_packages.
+  '''
+}
+
+Table present_session_packages {
+  present_session_id bigint [not null, ref: > present_sessions.id]
+  package_id         bigint [not null, ref: > packages.id]
+  indexes {
+    (present_session_id, package_id) [pk]
+  }
+}
+
+Table comments {
+  id             bigint      [pk, increment]
+  post_id        bigint      [ref: > posts.id]
+  present_session_id bigint  [ref: > present_sessions.id]
+  account_id     bigint      [not null, ref: > accounts.id, note: 'Chỉ tổ chức xem được bài mới bình luận']
+  content        text        [not null]
+  deleted_at     timestamptz [note: 'Chủ bài xóa, không cần lý do (UC62)']
+  created_at     timestamptz [not null, default: `now()`]
+  Note: 'Bình luận trong bài đăng hoặc phiên Present, không giới hạn số lượng (UC53, BR06, BR37). Đúng một trong post_id / present_session_id khác NULL.'
+}
+
+Table comment_reports {
+  id                  bigint      [pk, increment]
+  comment_id          bigint      [not null, ref: > comments.id]
+  reporter_account_id bigint      [not null, ref: > accounts.id]
+  reason              text        [not null]
+  created_at          timestamptz [not null, default: `now()`]
+  Note: 'Báo cáo bình luận vi phạm, gửi tới chủ bài – không tới Quản trị viên (UC61, BR37)'
+}
+
+// =====================================================================
+// MARKETPLACE – Yêu cầu Apply / Interest (cạnh P–S)
+// =====================================================================
+
+Table connection_requests {
+  id                    bigint              [pk, increment]
+  direction             request_direction   [not null]
+  proposal_id           bigint              [not null, ref: > proposals.id, note: 'Proposal P (Apply: Proposal OPEN do Volunteer gửi)']
+  sponsor_portfolio_id  bigint              [not null, ref: > sponsor_portfolios.id, note: 'Sponsor S']
+  source_type           request_source_type [not null]
+  source_post_id        bigint              [ref: > posts.id, note: 'Khi source_type = POST']
+  source_present_session_id bigint          [ref: > present_sessions.id, note: 'Khi source_type = PRESENT_SESSION; chỉ gửi khi phiên đang LIVE']
+  negotiate_id          bigint              [ref: > negotiates.id, note: 'Khác NULL khi đã ghép đôi; yêu cầu bị khóa, không xóa được']
+  created_at            timestamptz         [not null, default: `now()`]
+  indexes {
+    (proposal_id, sponsor_portfolio_id, direction) [unique, note: 'Mỗi chiều tối đa một yêu cầu cho mỗi cặp P–S (BR06)']
+  }
+  Note: '''
+  Yêu cầu Apply (P → S) / Interest (S → P) (UC19, UC21, UC25, UC27, UC60).
+  Yêu cầu đáp lại ghi cùng nguồn với yêu cầu được đáp. Gửi lại = xóa dòng cũ, thêm dòng mới;
+  bên gửi xóa được trước khi ghép đôi; không có từ chối, không hết hạn.
+  Đủ hai chiều cho cùng P–S → mở Negotiate (BR20). Không cho tạo yêu cầu với cặp P–S
+  đã có Negotiate CANCEL (BR32).
+  '''
+}
+
+Table request_packages {
+  request_id bigint [not null, ref: > connection_requests.id]
+  package_id bigint [not null, ref: > packages.id]
+  indexes {
+    (request_id, package_id) [pk]
+  }
+  Note: 'Package OPEN kèm Interest để Volunteer tham khảo; không ràng buộc phạm vi Negotiate (BR21)'
+}
+
+// =====================================================================
+// MARKETPLACE – Chat Standard / Negotiate
+// =====================================================================
 
 Table conversations {
-  id              bigint      [pk, increment]
-  sponsor_id      bigint      [not null, ref: > sponsors.id]
-  organizer_id    bigint      [not null, ref: > organizers.id]
+  id              bigint            [pk, increment]
+  type            conversation_type [not null]
   last_message_at timestamptz
-  created_at      timestamptz [not null, default: `now()`]
+  created_at      timestamptz       [not null, default: `now()`]
+  Note: '''
+  Chat theo đối tác (BR24): mỗi cặp tổ chức một kênh STANDARD;
+  mỗi Negotiate có một cuộc NEGOTIATE riêng.
+  '''
+}
+
+Table conversation_participants {
+  conversation_id bigint      [not null, ref: > conversations.id]
+  account_id      bigint      [not null, ref: > accounts.id]
+  last_read_at    timestamptz
   indexes {
-    (sponsor_id, organizer_id) [unique]
+    (conversation_id, account_id) [pk]
   }
-  Note: 'Một hội thoại duy nhất cho mỗi cặp NTT–BTC, độc lập với Deal'
+  Note: 'Đúng hai thành viên mỗi cuộc hội thoại'
 }
 
 Table messages {
@@ -383,185 +569,216 @@ Table messages {
   sender_account_id bigint      [not null, ref: > accounts.id]
   content           text        [not null]
   sent_at           timestamptz [not null, default: `now()`]
-  read_at           timestamptz
 }
 
-// =====================================================================
-// MODULE BIDDING – Phiên đấu giá mở
-// =====================================================================
-
-Table bidding_sessions {
-  id                 bigint               [pk, increment]
-  owner_account_id   bigint               [not null, ref: > accounts.id, note: 'Chủ phiên']
-  subject_type       bidding_subject_type [not null]
-  program_id         bigint               [ref: > programs.id, note: 'Bắt buộc khi subject_type = PROGRAM']
-  package_id         bigint               [ref: > sponsorship_packages.id, note: 'Bắt buộc khi subject_type = PACKAGE']
-  title              varchar(255)         [not null]
-  start_at           timestamptz          [not null]
-  end_at             timestamptz          [not null, note: 'end_at - start_at <= 24 giờ']
-  participation_mode participation_mode   [not null, default: 'PUBLIC']
-  status             bidding_status       [not null, default: 'UPCOMING']
-  created_at         timestamptz          [not null, default: `now()`]
-  Note: 'Phiên Open-Bidding (UC24–UC27)'
-}
-
-Table bidding_invitations {
-  session_id bigint      [not null, ref: > bidding_sessions.id]
-  account_id bigint      [not null, ref: > accounts.id]
-  invited_at timestamptz [not null, default: `now()`]
+Table negotiates {
+  id                     bigint           [pk, increment]
+  conversation_id        bigint           [not null, unique, ref: - conversations.id]
+  proposal_id            bigint           [not null, ref: > proposals.id]
+  sponsor_portfolio_id   bigint           [not null, ref: > sponsor_portfolios.id]
+  volunteer_portfolio_id bigint           [not null, ref: > volunteer_portfolios.id, note: 'Chủ Proposal, lưu sẵn để truy vấn theo đối tác']
+  sponsor_decision       smallint         [not null, default: 0, note: '−1 Hủy / 0 chưa quyết định / 1 Ký (BR28)']
+  volunteer_decision     smallint         [not null, default: 0, note: '−1 Hủy / 0 chưa quyết định / 1 Ký']
+  status                 negotiate_status [not null, default: 'PENDING', note: 'Lưu riêng, cập nhật theo hai trường quyết định và post-report']
+  completion_deadline    date             [note: 'Hạn hoàn tất, cũng là hạn post-report; Sponsor đặt khi PENDING (BR18)']
+  bank_name              varchar(255)     [note: 'Người đại diện nhận tiền (cá nhân) do Volunteer điền (BR08)']
+  bank_account_number    varchar(50)
+  account_holder_name    varchar(255)     [note: 'Tên chủ tài khoản cá nhân của người đại diện']
+  signed_at              timestamptz      [note: 'Cả hai cùng chọn Ký → SIGNED, khóa hai trường quyết định']
+  cancelled_at           timestamptz
+  cancel_source          cancel_source
+  completed_at           timestamptz
+  complete_source        complete_source
+  resolved_by_admin      bigint           [ref: > admins.id, note: 'Quản trị viên Cancel hoặc ép Complete']
+  created_at             timestamptz      [not null, default: `now()`]
+  updated_at             timestamptz      [not null, default: `now()`]
   indexes {
-    (session_id, account_id) [pk]
+    (proposal_id, sponsor_portfolio_id) [unique, note: 'Mỗi cặp Proposal–Sponsor tối đa một Negotiate (BR23, BR32)']
   }
-  Note: 'Danh sách mời khi participation_mode = INVITE_ONLY'
+  Note: 'Thỏa thuận Negotiate giữa một Sponsor và một Proposal; mở khi có đủ yêu cầu hai chiều (BR20). Hai yêu cầu liên kết qua connection_requests.negotiate_id.'
 }
 
-Table bids {
-  id                bigint      [pk, increment]
-  session_id        bigint      [not null, ref: > bidding_sessions.id]
-  bidder_account_id bigint      [not null, ref: > accounts.id]
-  package_id        bigint      [ref: > sponsorship_packages.id, note: 'NTT chào gói tài trợ']
-  proposal_id       bigint      [ref: > proposals.id, note: 'BTC chào proposal']
-  note              text
-  is_selected       boolean     [not null, default: false, note: 'Được chủ phiên chọn']
-  created_at        timestamptz [not null, default: `now()`]
-  updated_at        timestamptz [not null, default: `now()`, note: 'Lần ghi đè gần nhất']
+Table negotiate_packages {
+  negotiate_id bigint      [not null, ref: > negotiates.id]
+  package_id   bigint      [not null, ref: > packages.id]
+  selected_by  bigint      [not null, ref: > accounts.id]
+  selected_at  timestamptz [not null, default: `now()`]
   indexes {
-    (session_id, bidder_account_id) [unique, note: 'Mỗi tổ chức một lượt chào; lượt sau ghi đè (BR06)']
+    (negotiate_id, package_id) [pk]
   }
+  Note: 'Package áp dụng (của Sponsor, đang OPEN) do một trong hai bên chọn khi Negotiate PENDING (UC59, BR09, BR23)'
 }
 
-// =====================================================================
-// MODULE DEAL & WALLET – Hợp tác, hợp đồng, QR, xác nhận nhận tài trợ
-// =====================================================================
+Table contract_drafts {
+  id                     bigint       [pk, increment]
+  negotiate_id           bigint       [not null, unique, ref: - negotiates.id]
+  file_url               varchar(500) [not null]
+  file_name              varchar(255) [not null]
+  uploaded_by_account_id bigint       [not null, ref: > accounts.id]
+  uploaded_at            timestamptz  [not null, default: `now()`]
+  Note: 'Hợp đồng bản mềm không chữ ký (PDF/DOCX ≤ 10MB), tối đa một file mỗi Negotiate, chỉ tải lên khi PENDING; bản mới thay bản cũ, không làm đổi lựa chọn Ký/Hủy (UC54, BR27, BR28)'
+}
 
-Table deals {
-  id                       bigint                 [pk, increment]
-  sponsor_id               bigint                 [not null, ref: > sponsors.id]
-  organizer_id             bigint                 [not null, ref: > organizers.id]
-  program_id               bigint                 [not null, ref: > programs.id]
-  package_id               bigint                 [not null, ref: > sponsorship_packages.id]
-  source                   deal_source            [not null]
-  application_id           bigint                 [unique, ref: - applications.id]
-  interest_id              bigint                 [unique, ref: - interests.id]
-  bid_id                   bigint                 [unique, ref: - bids.id]
-  status                   deal_status            [not null, default: 'NEGOTIATING']
-  completion_deadline      date                   [note: 'Hạn hoàn tất trả quyền lợi, NTT đặt khi Đang thỏa thuận (BR18)']
-  contract_template_id     bigint                 [ref: > contract_templates.id, note: 'Mẫu hợp đồng NTT gửi (UC28)']
-  contract_template_sent_at timestamptz
-  qr_image_url             varchar(500)           [note: 'QR nhận tiền riêng cho Deal, chỉ với gói hiện kim (BR08)']
-  qr_account_holder_name   varchar(255)           [note: 'Tên chủ tài khoản cá nhân, bắt buộc khi có QR']
-  benefit_started_at       timestamptz            [note: 'BTC bấm Bắt đầu trả quyền lợi']
-  completed_at             timestamptz
-  completion_method        deal_completion_method
-  ended_by_account_id      bigint                 [ref: > accounts.id, note: 'Bên hủy / chấm dứt']
-  end_reason               text                   [note: 'Bắt buộc khi CANCELLED hoặc TERMINATED']
-  ended_at                 timestamptz
-  created_at               timestamptz            [not null, default: `now()`]
-  updated_at               timestamptz            [not null, default: `now()`]
+Table checklist_items {
+  id                     bigint              [pk, increment]
+  negotiate_id           bigint              [not null, ref: > negotiates.id]
+  type                   checklist_item_type [not null]
+  description            varchar(500)        [not null, note: 'Mô tả khoản hiện kim / tên hiện vật']
+  amount                 numeric(15,0)       [note: 'Số tiền (khoản hiện kim), tối đa 200.000.000']
+  quantity               integer             [note: 'Số lượng (hiện vật)']
+  unit                   varchar(50)
+  source_package_id      bigint              [ref: > packages.id, note: 'Package sinh ra mục này; NULL nếu thêm tay']
+  source_package_item_id bigint              [ref: > package_items.id, note: 'Hiện vật gốc, nếu có']
+  is_received            boolean             [not null, default: false, note: 'CASH: hệ thống tự tick khi đơn PAID (UC30). IN_KIND: Volunteer tick / bỏ tick (UC41)']
+  received_at            timestamptz         [note: 'Thời điểm tick; về NULL khi bỏ tick (chỉ IN_KIND)']
+  created_by_account_id  bigint              [ref: > accounts.id, note: 'NULL khi hệ thống sinh']
+  sort_order             smallint            [not null, default: 0]
+  created_at             timestamptz         [not null, default: `now()`]
+  updated_at             timestamptz         [not null, default: `now()`]
   Note: '''
-  Hợp tác giữa một NTT và một BTC cho một chương trình và một gói tài trợ.
-  Đúng một trong application_id / interest_id / bid_id khác NULL, khớp với source.
+  Checklist tài trợ: hệ thống sinh từ Package được chọn khi checklist đang rỗng; hai bên thêm/sửa/xóa
+  tay trước và sau SIGNED (UC56, BR09). Khi tick đủ, checklist bị khóa (không tick, bỏ tick, thêm, sửa,
+  xóa) và Post-report mở: checklist khóa ⇔ tồn tại post_reports của Negotiate.
+  Khoản CASH có đơn PENDING hoặc PAID không sửa, xóa được.
   '''
 }
 
-Table contracts {
-  id                    bigint       [pk, increment]
-  deal_id               bigint       [not null, unique, ref: - deals.id]
-  file_url              varchar(500) [not null]
-  uploaded_by_account_id bigint      [not null, ref: > accounts.id]
-  uploaded_at           timestamptz  [not null, default: `now()`]
-  Note: 'Hợp đồng đã ký ngoài nền tảng; tải lên → Deal chuyển Đã ký (UC29). Mỗi Deal giữ một bản duy nhất, tải bản mới sẽ thay thế bản cũ, không lưu lịch sử.'
-}
-
-Table receipt_confirmations {
-  id                      bigint      [pk, increment]
-  deal_id                 bigint      [not null, unique, ref: - deals.id]
-  confirmed_by_account_id bigint      [not null, ref: > accounts.id, note: 'Chỉ BTC của Deal (BR09)']
-  note                    text
-  confirmed_at            timestamptz [not null, default: `now()`]
-  Note: 'BTC xác nhận đã nhận tài trợ (hiện kim hoặc hiện vật) → Deal chuyển Đã thanh toán (UC41)'
-}
-
-// =====================================================================
-// MODULE POST-REPORT – Minh chứng, hoàn tất trả quyền lợi, khảo sát, đánh giá
-// =====================================================================
-
-Table benefit_evidences {
-  id                     bigint       [pk, increment]
-  deal_id                bigint       [not null, ref: > deals.id]
-  uploaded_by_account_id bigint       [not null, ref: > accounts.id]
-  image_url              varchar(500) [not null]
-  caption                text
-  created_at             timestamptz  [not null, default: `now()`]
-  Note: 'Hình ảnh minh chứng trả quyền lợi (UC32)'
-}
-
-Table benefit_completions {
-  id                bigint              [pk, increment]
-  deal_id           bigint              [not null, ref: > deals.id]
-  notified_at       timestamptz         [not null, default: `now()`, note: 'BTC gửi thông báo hoàn tất (UC47)']
-  organizer_note    text
-  sponsor_response  completion_response [not null, default: 'PENDING']
-  sponsor_feedback  text                [note: 'Nội dung phản hồi khi chưa đủ']
-  responded_at      timestamptz
-  Note: 'Mỗi lần BTC thông báo hoàn tất là một dòng; NTT xác nhận hoặc phản hồi chưa đủ (UC48, BR17)'
-}
-
-Table surveys {
-  id                    bigint       [pk, increment]
-  deal_id               bigint       [not null, ref: > deals.id]
-  created_by_account_id bigint       [not null, ref: > accounts.id]
-  title                 varchar(255) [not null]
-  url                   varchar(500) [not null, note: 'Link khảo sát bên ngoài (Google Form…)']
-  created_at            timestamptz  [not null, default: `now()`]
-  Note: 'Khảo sát hậu hợp tác (UC33)'
-}
-
-Table reviews {
-  id                   bigint      [pk, increment]
-  deal_id              bigint      [not null, ref: > deals.id]
-  reviewer_account_id  bigint      [not null, ref: > accounts.id]
-  reviewee_account_id  bigint      [not null, ref: > accounts.id]
-  rating               smallint    [not null, note: '1–5']
-  comment              text
-  is_public            boolean     [not null, default: true, note: 'Mặc định công khai (BR12)']
-  created_at           timestamptz [not null, default: `now()`]
+Table payment_orders {
+  id                 bigint               [pk, increment]
+  negotiate_id       bigint               [not null, ref: > negotiates.id]
+  checklist_item_id  bigint               [note: 'Khoản CASH được trả; NULL nếu khoản đã bị xóa sau khi đơn EXPIRED / FAILED']
+  amount             numeric(15,0)        [not null, note: 'Chốt từ checklist_items.amount khi tạo đơn']
+  status             payment_order_status [not null, default: 'PENDING']
+  app_trans_id       varchar(40)          [not null, unique, note: 'Mã đơn gửi ZaloPay, bắt đầu bằng yymmdd (GMT+7)']
+  zp_trans_id        varchar(40)          [unique, note: 'Mã giao dịch ZaloPay, có khi PAID']
+  order_url          varchar(1000)        [note: 'Dùng để hiển thị mã QR']
+  recipient_snapshot jsonb                [not null, note: 'Ngân hàng, số tài khoản, chủ tài khoản tại thời điểm tạo đơn']
+  expires_at         timestamptz          [not null]
+  paid_at            timestamptz
+  created_at         timestamptz          [not null, default: `now()`]
+  updated_at         timestamptz          [not null, default: `now()`]
   indexes {
-    (deal_id, reviewer_account_id) [unique, note: 'Mỗi bên đánh giá đối tác một lần cho mỗi Deal']
+    checklist_item_id
+    (status, created_at)
   }
-  Note: 'NTT và BTC đánh giá lẫn nhau (UC34)'
+  Note: 'Đơn thanh toán ZaloPay Sandbox (UC30). Mỗi khoản có tối đa một đơn PENDING (unique index một phần trên checklist_item_id).'
+}
+
+Ref: payment_orders.checklist_item_id > checklist_items.id [delete: set null]
+
+Table payment_callbacks {
+  id               bigint      [pk, increment]
+  payment_order_id bigint      [ref: > payment_orders.id, note: 'NULL khi không khớp đơn nào']
+  raw_data         text        [not null]
+  mac_valid        boolean     [not null]
+  received_at      timestamptz [not null, default: `now()`]
+  Note: 'Nhật ký callback từ ZaloPay; callback lặp không ghi nhận thanh toán lần hai.'
 }
 
 // =====================================================================
-// KIỂM DUYỆT & THÔNG BÁO
+// MARKETPLACE – Post-report (giai đoạn hậu hợp tác của Negotiate)
+// =====================================================================
+
+Table post_reports {
+  id                         bigint      [pk, increment]
+  negotiate_id               bigint      [not null, unique, ref: - negotiates.id, note: 'Mỗi Negotiate đúng một Post-report']
+  opened_at                  timestamptz [not null, default: `now()`, note: 'Checklist tick đủ → mở Post-report, khóa checklist (BR09, BR25)']
+  evidence_submitted_at      timestamptz [note: 'Phần (3) Minh chứng trả quyền lợi do Volunteer nộp']
+  evidence_resubmit_deadline date        [note: 'Có ảnh bị Quản trị viên xóa: hạn nộp lại; nếu hạn hoàn tất đã qua = ngày xóa + 7 ngày (BR26)']
+  Note: '''
+  Post-report gồm ba phần nộp độc lập (BR25): (1) đánh giá của Volunteer về Sponsor,
+  (2) đánh giá của Sponsor về Volunteer – mỗi phần là một dòng review_submissions;
+  (3) minh chứng trả quyền lợi – post_report_evidences. Đủ ba phần → Negotiate COMPLETE.
+  Phần đã nộp không sửa / nộp lại được, trừ phần bị xóa do vi phạm (BR26). Luôn công khai (BR12).
+  '''
+}
+
+Table review_forms {
+  id                 bigint       [pk, increment]
+  post_report_id     bigint       [not null, ref: > post_reports.id]
+  creator_account_id bigint       [not null, ref: > accounts.id, note: 'Bên soạn form đánh giá về chính mình; đối tác là người điền']
+  title              varchar(255) [not null]
+  created_at         timestamptz  [not null, default: `now()`]
+  updated_at         timestamptz  [not null, default: `now()`]
+  indexes {
+    (post_report_id, creator_account_id) [unique, note: 'Mỗi bên một form']
+  }
+  Note: 'Form đánh giá soạn bằng Form Builder (UC33). Chỉ soạn khi Post-report đã mở; không sửa được khi đã có review_submissions theo form này (BR25).'
+}
+
+Table review_questions {
+  id             bigint        [pk, increment]
+  review_form_id bigint        [not null, ref: > review_forms.id]
+  type           question_type [not null]
+  content        text          [not null]
+  sort_order     smallint      [not null, default: 0]
+}
+
+Table review_submissions {
+  id                  bigint      [pk, increment]
+  post_report_id      bigint      [not null, ref: > post_reports.id]
+  review_form_id      bigint      [not null, unique, ref: - review_forms.id, note: 'Form của đối tác mà bên đánh giá điền']
+  reviewer_account_id bigint      [not null, ref: > accounts.id, note: 'Bên đánh giá']
+  submitted_at        timestamptz [not null, default: `now()`]
+  resubmit_deadline   date        [note: 'Có câu trả lời bị Quản trị viên xóa: hạn nộp lại; nếu hạn hoàn tất đã qua = ngày xóa + 7 ngày (BR26)']
+  indexes {
+    (post_report_id, reviewer_account_id) [unique]
+  }
+  Note: 'Phần (1) hoặc (2) của Post-report: một bên nộp đánh giá về đối tác (UC33)'
+}
+
+Table review_answers {
+  id                   bigint      [pk, increment]
+  review_submission_id bigint      [not null, ref: > review_submissions.id]
+  review_question_id   bigint      [not null, ref: > review_questions.id]
+  star_value           smallint    [note: '1–5, dùng cho câu hỏi STAR']
+  text_value           text        [note: 'Dùng cho câu hỏi TEXT']
+  deleted_at           timestamptz [note: 'Quản trị viên xóa văn bản vi phạm; bên đánh giá điền lại đúng câu này']
+  deleted_by           bigint      [ref: > admins.id]
+  created_at           timestamptz [not null, default: `now()`]
+  Note: 'Câu trả lời. Mỗi câu hỏi có tối đa một câu trả lời chưa bị xóa trong một review_submissions.'
+}
+
+Table post_report_evidences {
+  id             bigint       [pk, increment]
+  post_report_id bigint       [not null, ref: > post_reports.id]
+  image_url      varchar(500) [not null, note: 'JPG/PNG, mỗi ảnh ≤ 5MB']
+  caption        text
+  deleted_at     timestamptz  [note: 'Quản trị viên xóa ảnh vi phạm; Volunteer tải ảnh thay thế']
+  deleted_by     bigint       [ref: > admins.id]
+  created_at     timestamptz  [not null, default: `now()`]
+  Note: 'Ảnh minh chứng trả quyền lợi – phần (3) của Post-report, do Volunteer nộp'
+}
+
+// =====================================================================
+// QUẢN TRỊ & THÔNG BÁO
 // =====================================================================
 
 Table violation_reports {
-  id                  bigint             [pk, increment]
-  reporter_account_id bigint             [not null, ref: > accounts.id]
-  target_type         report_target_type [not null]
-  target_program_id   bigint             [ref: > programs.id]
-  target_package_id   bigint             [ref: > sponsorship_packages.id]
-  target_account_id   bigint             [ref: > accounts.id]
-  reason              text               [not null]
-  status              report_status      [not null, default: 'PENDING']
-  action              report_action
-  handled_by          bigint             [ref: > admins.id]
-  handled_at          timestamptz
-  admin_note          text
-  created_at          timestamptz        [not null, default: `now()`]
-  Note: 'Báo cáo vi phạm bài đăng hoặc tổ chức (UC43, UC44). Đúng một cột target_* khác NULL theo target_type.'
+  id                     bigint             [pk, increment]
+  reporter_account_id    bigint             [not null, ref: > accounts.id]
+  target_type            report_target_type [not null]
+  target_account_id      bigint             [ref: > accounts.id, note: 'PORTFOLIO']
+  target_post_id         bigint             [ref: > posts.id, note: 'POST']
+  target_present_session_id bigint          [ref: > present_sessions.id, note: 'PRESENT_SESSION']
+  target_answer_id       bigint             [ref: > review_answers.id, note: 'POST_REPORT_ANSWER']
+  target_evidence_id     bigint             [ref: > post_report_evidences.id, note: 'POST_REPORT_EVIDENCE']
+  target_negotiate_id    bigint             [ref: > negotiates.id, note: 'MISSING_FORM, POST_REPORT_OVERDUE, NEGOTIATE_DEADLOCK']
+  reason                 text               [not null]
+  status                 report_status      [not null, default: 'PENDING']
+  handled_by             bigint             [ref: > admins.id]
+  handled_at             timestamptz
+  admin_note             text
+  created_at             timestamptz        [not null, default: `now()`]
+  Note: 'Báo cáo gửi tới Quản trị viên (UC43, UC44, BR02). Đúng một cột target_* khác NULL theo target_type.'
 }
 
-Table account_sanctions {
-  id                  bigint        [pk, increment]
-  account_id          bigint        [not null, ref: > accounts.id]
-  admin_id            bigint        [not null, ref: > admins.id]
-  type                sanction_type [not null]
-  reason              text          [not null]
-  violation_report_id bigint        [ref: > violation_reports.id, note: 'Báo cáo dẫn tới xử lý, nếu có']
-  created_at          timestamptz   [not null, default: `now()`]
-  Note: 'Lịch sử cảnh cáo / chặn / bỏ chặn tổ chức (UC37). Khi BLOCK, email đối tác các Deal Đang thỏa thuận (BR03).'
+Table report_actions {
+  id                  bigint             [pk, increment]
+  violation_report_id bigint             [not null, ref: > violation_reports.id]
+  action              report_action_type [not null]
+  created_at          timestamptz        [not null, default: `now()`]
+  Note: 'Các biện pháp áp dụng cho một báo cáo; có thể nhiều biện pháp (ví dụ Cảnh cáo và ép Complete)'
 }
 
 Table notifications {
@@ -570,7 +787,7 @@ Table notifications {
   type       notification_type [not null]
   title      varchar(255)      [not null]
   content    text
-  ref_type   varchar(50)       [note: 'Loại đối tượng liên quan (deal, application, interest, bidding_session…)']
+  ref_type   varchar(50)       [note: 'Loại đối tượng liên quan (post, present_session, connection_request, negotiate…)']
   ref_id     bigint
   is_read    boolean           [not null, default: false]
   created_at timestamptz       [not null, default: `now()`]
@@ -581,52 +798,64 @@ Table notifications {
 // NHÓM BẢNG (hiển thị trên dbdiagram.io)
 // =====================================================================
 
-TableGroup Portfolio {
+TableGroup Portfolio_Account {
   admins
   accounts
-  sponsors
-  organizers
+  volunteer_portfolios
+  sponsor_portfolios
   fields
   account_fields
+  auth_tokens
   verification_requests
-  organization_warnings
+  verification_revocations
+  warnings
+  account_blocks
 }
 
-TableGroup Marketplace {
-  programs
-  program_fields
+TableGroup Portfolio_Proposal_Package {
   proposals
-  sponsorship_packages
+  proposal_fields
+  proposal_custom_fields
+  packages
+  package_items
   package_fields
-  contract_templates
-  applications
-  interests
-  interest_packages
+  package_custom_fields
+}
+
+TableGroup Marketplace_Post_Present {
+  posts
+  post_packages
+  present_sessions
+  present_session_packages
+  comments
+  comment_reports
+  connection_requests
+  request_packages
+}
+
+TableGroup Negotiate_Chat {
   conversations
+  conversation_participants
   messages
+  negotiates
+  negotiate_packages
+  contract_drafts
+  checklist_items
+  payment_orders
+  payment_callbacks
 }
 
-TableGroup Bidding {
-  bidding_sessions
-  bidding_invitations
-  bids
+TableGroup Negotiate_Post_Report {
+  post_reports
+  review_forms
+  review_questions
+  review_submissions
+  review_answers
+  post_report_evidences
 }
 
-TableGroup Deal_Wallet {
-  deals
-  contracts
-  receipt_confirmations
-}
-
-TableGroup Post_Report {
-  benefit_evidences
-  benefit_completions
-  surveys
-  reviews
-}
-
-TableGroup Moderation_Notification {
+TableGroup Admin_Notification {
   violation_reports
-  account_sanctions
+  report_actions
   notifications
 }
