@@ -29,8 +29,8 @@ class ModularityTests {
 	@Test
 	void detectsAllBusinessModules() {
 		assertThat(modules.stream().map(module -> module.getIdentifier().toString()))
-				.containsExactlyInAnyOrder("portfolio", "marketplace", "bidding", "deal", "wallet",
-						"postreport", "moderation", "notification", "messaging", "common");
+				.containsExactlyInAnyOrder("account", "portfolio", "marketplace", "negotiate", "postreport",
+						"administration", "common");
 	}
 
 	/**
