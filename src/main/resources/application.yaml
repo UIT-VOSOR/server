@@ -32,7 +32,7 @@ spring:
       pool:
         size: 4
       thread-name-prefix: vosor-scheduler-
-      # Khi dừng ứng dụng, chờ job đang chạy kết thúc (khóa ShedLock được nhả đúng lúc)
+      # Khi dừng ứng dụng, chờ job đang chạy kết thúc thay vì ngắt giữa chừng
       shutdown:
         await-termination: true
         await-termination-period: 30s
@@ -62,10 +62,6 @@ vosor:
   scheduling:
     # Múi giờ của biểu thức cron (JVM chạy UTC): @Scheduled(cron = "...", zone = "${vosor.scheduling.zone}")
     zone: Asia/Ho_Chi_Minh
-    # Thời gian giữ khóa ShedLock tối đa nếu job không tự chỉ định (instance chết giữa chừng thì sau khoảng này
-    # instance khác mới chạy lại); tối thiểu để tránh chạy trùng khi đồng hồ các instance lệch nhau
-    default-lock-at-most-for: 10m
-    lock-at-least-for: 5s
   events:
     # Xóa event_publication đã hoàn tất cũ hơn khoảng này, chạy lúc 3 giờ sáng hằng ngày
     completed-retention: 30d
