@@ -51,7 +51,7 @@ class SchemaMigrationTests {
 				// administration (Admin_Notification)
 				"violation_reports", "report_actions", "notifications",
 				// hạ tầng
-				"event_publication", "shedlock", "flyway_schema_history");
+				"event_publication", "flyway_schema_history");
 	}
 
 	@Test
