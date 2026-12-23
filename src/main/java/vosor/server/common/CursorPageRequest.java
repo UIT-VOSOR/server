@@ -16,11 +16,12 @@ import org.jspecify.annotations.Nullable;
  * <p>Repository đọc {@link #fetchSize()} bản ghi (thêm một bản để biết còn trang sau), mới nhất trước:
  *
  * <pre>{@code
- * where (:createdAt is null or (created_at, id) < (:createdAt, :id))
+ * where (cast(:createdAt as timestamptz) is null or (created_at, id) < (:createdAt, :id))
  * order by created_at desc, id desc
  * limit :fetchSize
  * }</pre>
  *
+ * (SQL thuần; cần {@code cast} vì PostgreSQL không suy ra được kiểu của tham số chỉ dùng trong {@code is null}),
  * rồi gọi {@link CursorPage#of} để dựng trang. Bộ lọc quyền xem (BR05) phải áp vào truy vấn này, trước {@code limit}.
  *
  * @param after vị trí bản ghi cuối trang trước; {@code null} là trang đầu

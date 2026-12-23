@@ -17,7 +17,7 @@ repositories {
 	mavenCentral()
 }
 
-extra["springModulithVersion"] = "2.2.0-M1"
+extra["springModulithVersion"] = "2.2.0"
 extra["springdocVersion"] = "3.2.1"
 
 dependencies {
