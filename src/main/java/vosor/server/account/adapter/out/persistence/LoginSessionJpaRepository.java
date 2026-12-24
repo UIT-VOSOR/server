@@ -16,7 +16,8 @@ interface LoginSessionJpaRepository extends Repository<LoginSessionEntity, Long>
 	LoginSessionEntity save(LoginSessionEntity session);
 
 	@Query("""
-			select s.accountId as accountId, s.adminId as adminId, a.accountType as accountType, a.status as status
+			select s.accountId as accountId, s.adminId as adminId, a.accountType as accountType, a.status as status,
+			    a.verified as verified
 			from LoginSessionEntity s left join AccountEntity a on a.id = s.accountId
 			where s.id = :sessionId and s.expiresAt > :now
 			""")
@@ -43,6 +44,8 @@ interface LoginSessionJpaRepository extends Repository<LoginSessionEntity, Long>
 		@Nullable AccountType getAccountType();
 
 		@Nullable AccountStatus getStatus();
+
+		@Nullable Boolean getVerified();
 
 	}
 

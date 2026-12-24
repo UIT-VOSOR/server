@@ -15,11 +15,15 @@ import org.springframework.security.access.AccessDeniedException;
  * trò.</li>
  * </ul>
  *
+ * <p>Quyền xem nội dung (BR05) dùng {@link Viewer}.
+ *
  * @param id id trong {@code accounts}, hoặc trong {@code admins} nếu {@code role} là {@link UserRole#ADMIN}
  * @param status trạng thái tài khoản; {@code null} với Quản trị viên
+ * @param verified tổ chức đang có tick xanh Verified; luôn {@code false} với Quản trị viên
  * @param sessionId id trong {@code login_sessions}
  */
-public record AuthenticatedUser(long id, UserRole role, @Nullable AccountStatus status, long sessionId) {
+public record AuthenticatedUser(long id, UserRole role, @Nullable AccountStatus status, boolean verified,
+		long sessionId) {
 
 	public boolean isBlocked() {
 		return status == AccountStatus.BLOCKED;

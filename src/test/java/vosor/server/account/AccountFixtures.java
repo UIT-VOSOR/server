@@ -48,6 +48,10 @@ public final class AccountFixtures {
 				.update();
 	}
 
+	public void setVerified(long accountId, boolean verified) {
+		jdbc.sql("update accounts set is_verified = ? where id = ?").params(verified, accountId).update();
+	}
+
 	public static String newEmail() {
 		return UUID.randomUUID() + "@vosor.test";
 	}

@@ -2,6 +2,7 @@ package vosor.server.account.adapter.out.persistence;
 
 import java.time.Instant;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -38,6 +39,9 @@ class AccountEntity {
 	@Enumerated(EnumType.STRING)
 	@JdbcTypeCode(SqlTypes.NAMED_ENUM)
 	private AccountStatus status;
+
+	@Column(name = "is_verified")
+	private boolean verified;
 
 	protected AccountEntity() {
 	}

@@ -21,6 +21,7 @@ import org.springframework.context.annotation.Configuration;
 
 import vosor.server.common.ApiPaths;
 import vosor.server.common.CursorPageRequest;
+import vosor.server.common.Viewer;
 
 /**
  * Tài liệu OpenAPI, chia hai nhóm:
@@ -40,8 +41,8 @@ class OpenApiConfig {
 	private static final String BEARER_SCHEME = "bearer";
 
 	static {
-		// CursorPageRequest do CursorPageRequestArgumentResolver đọc, không phải body hay query object
-		SpringDocUtils.getConfig().addRequestWrapperToIgnore(CursorPageRequest.class);
+		// Hai kiểu này do argument resolver cung cấp, không phải body hay query object
+		SpringDocUtils.getConfig().addRequestWrapperToIgnore(CursorPageRequest.class, Viewer.class);
 	}
 
 	@Bean

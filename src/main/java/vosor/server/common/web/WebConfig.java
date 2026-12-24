@@ -17,7 +17,7 @@ import vosor.server.common.ApiPaths;
 
 /**
  * Cấu hình web dùng chung: CORS (Spring Security áp dụng qua bean {@link CorsConfigurationSource}) và tham số
- * phân trang theo con trỏ {@link vosor.server.common.CursorPageRequest}.
+ * dùng chung của controller ({@link vosor.server.common.CursorPageRequest}, {@link vosor.server.common.Viewer}).
  */
 @Configuration(proxyBeanMethods = false)
 @EnableConfigurationProperties(CorsProperties.class)
@@ -26,6 +26,7 @@ class WebConfig implements WebMvcConfigurer {
 	@Override
 	public void addArgumentResolvers(List<HandlerMethodArgumentResolver> resolvers) {
 		resolvers.add(new CursorPageRequestArgumentResolver());
+		resolvers.add(new ViewerArgumentResolver());
 	}
 
 	@Override

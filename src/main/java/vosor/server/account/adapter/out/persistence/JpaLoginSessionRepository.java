@@ -53,13 +53,14 @@ class JpaLoginSessionRepository implements LoginSessionRepository {
 	private static AuthenticatedUser toUser(long sessionId, SessionOwner owner) {
 		Long adminId = owner.getAdminId();
 		if (adminId != null) {
-			return new AuthenticatedUser(adminId, UserRole.ADMIN, null, sessionId);
+			return new AuthenticatedUser(adminId, UserRole.ADMIN, null, false, sessionId);
 		}
 		UserRole role = switch (Objects.requireNonNull(owner.getAccountType())) {
 			case VOLUNTEER -> UserRole.VOLUNTEER;
 			case SPONSOR -> UserRole.SPONSOR;
 		};
-		return new AuthenticatedUser(Objects.requireNonNull(owner.getAccountId()), role, owner.getStatus(), sessionId);
+		return new AuthenticatedUser(Objects.requireNonNull(owner.getAccountId()), role, owner.getStatus(),
+				Boolean.TRUE.equals(owner.getVerified()), sessionId);
 	}
 
 }

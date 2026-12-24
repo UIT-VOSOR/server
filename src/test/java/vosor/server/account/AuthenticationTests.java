@@ -32,6 +32,8 @@ import vosor.server.account.AccountFixtures.Login;
 import vosor.server.account.application.SessionService;
 import vosor.server.common.ApiPaths;
 import vosor.server.common.AuthenticatedUser;
+import vosor.server.common.Viewer;
+import vosor.server.common.Visibility;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
@@ -309,6 +311,20 @@ class AuthenticationTests {
 			assertThat(getWithBearer(SAMPLES + "/volunteer", token)).hasStatusOk();
 		}
 
+		/** Gắn hay thu hồi Verified (BR36) đổi quyền xem ngay ở request kế tiếp, không cần đăng nhập lại. */
+		@Test
+		void verifiedChangeTakesEffectOnNextRequest() throws Exception {
+			Login account = fixtures.account("SPONSOR");
+			String token = mobileToken(account);
+			assertThat(getWithBearer(SAMPLES + "/can-view-verified-only", token)).bodyText().isEqualTo("false");
+
+			fixtures.setVerified(account.id(), true);
+			assertThat(getWithBearer(SAMPLES + "/can-view-verified-only", token)).bodyText().isEqualTo("true");
+
+			fixtures.setVerified(account.id(), false);
+			assertThat(getWithBearer(SAMPLES + "/can-view-verified-only", token)).bodyText().isEqualTo("false");
+		}
+
 		@Test
 		void blockedAccountCanLogInAndOut() throws Exception {
 			Login account = fixtures.account("SPONSOR");
@@ -414,6 +430,11 @@ class AuthenticationTests {
 		@GetMapping("/any")
 		String any() {
 			return "ok";
+		}
+
+		@GetMapping("/can-view-verified-only")
+		String canViewVerifiedOnly(Viewer viewer) {
+			return String.valueOf(viewer.canView(Visibility.VERIFIED_ONLY, 0));
 		}
 
 		@GetMapping("/volunteer")
