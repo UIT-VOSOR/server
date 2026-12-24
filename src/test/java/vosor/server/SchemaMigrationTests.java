@@ -40,7 +40,7 @@ class SchemaMigrationTests {
 				"proposals", "proposal_fields", "proposal_custom_fields", "packages", "package_items",
 				"package_fields", "package_custom_fields",
 				// marketplace (Marketplace_Post_Present)
-				"posts", "post_packages", "present_sessions", "present_session_packages", "comments",
+				"posts", "post_packages", "post_search", "present_sessions", "present_session_packages", "comments",
 				"comment_reports", "connection_requests", "request_packages",
 				// negotiate (Negotiate_Chat)
 				"conversations", "conversation_participants", "messages", "negotiates", "negotiate_packages",

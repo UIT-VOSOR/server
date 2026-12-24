@@ -1,0 +1,22 @@
+package vosor.server.account;
+
+import java.util.Collection;
+import java.util.Map;
+import java.util.Set;
+
+/** Tra cứu tổ chức cho các module khác. Id không tồn tại thì không có trong kết quả. */
+public interface OrganizationDirectory {
+
+	/** @return tổ chức theo id tài khoản */
+	Map<Long, Organization> findByAccountIds(Collection<Long> accountIds);
+
+	/** @return tổ chức theo id trong {@code volunteer_portfolios} */
+	Map<Long, Organization> findByVolunteerPortfolioIds(Collection<Long> portfolioIds);
+
+	/** @return tổ chức theo id trong {@code sponsor_portfolios} */
+	Map<Long, Organization> findBySponsorPortfolioIds(Collection<Long> portfolioIds);
+
+	/** Id các tài khoản đang bị chặn, để loại nội dung của họ ngay trong truy vấn, trước khi phân trang. */
+	Set<Long> findBlockedAccountIds();
+
+}

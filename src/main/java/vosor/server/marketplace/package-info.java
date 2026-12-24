@@ -1,7 +1,7 @@
 /**
  * Bài đăng và phiên Present: bình luận, Apply/Interest, ghép đôi, tìm kiếm.
  *
- * <p>TableGroup `Marketplace_Post_Present` trong ERD. Bảng do module này sở hữu, module khác không được truy cập trực tiếp: posts, post_packages, present_sessions, present_session_packages, comments, comment_reports, connection_requests, request_packages.
+ * <p>TableGroup `Marketplace_Post_Present` trong ERD. Bảng do module này sở hữu, module khác không được truy cập trực tiếp: posts, post_packages, post_search, present_sessions, present_session_packages, comments, comment_reports, connection_requests, request_packages.
  *
  * <p>Package gốc là API công khai (interface dịch vụ, DTO, sự kiện); mọi sub-package là internal. Bên trong module
  * theo Clean Architecture, phụ thuộc chỉ hướng vào trong (kiểm tra bởi {@code LayeredArchitectureTests}):

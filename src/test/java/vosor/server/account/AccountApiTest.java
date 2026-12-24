@@ -13,11 +13,11 @@ import vosor.server.TestcontainersConfiguration;
 import vosor.server.common.mail.FakeMailConfiguration;
 import vosor.server.common.storage.FakeStorageConfiguration;
 
-/** Cấu hình chung cho test API của module, để các lớp dùng lại một ngữ cảnh Spring và một CSDL. */
+/** Cấu hình chung cho test API của các module, để các lớp dùng lại một ngữ cảnh Spring và một CSDL. */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = "vosor.auth.registration-cleanup-cron=-")
 @Import({ TestcontainersConfiguration.class, FakeMailConfiguration.class, FakeStorageConfiguration.class })
 @RecordApplicationEvents
-@interface AccountApiTest {
+public @interface AccountApiTest {
 }
