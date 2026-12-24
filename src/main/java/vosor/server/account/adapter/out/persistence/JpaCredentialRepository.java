@@ -21,7 +21,7 @@ class JpaCredentialRepository implements CredentialRepository {
 	@Override
 	public Optional<AccountCredential> findAccount(String email) {
 		return accounts.findByEmail(email).map(account -> new AccountCredential(account.getId(),
-				account.getPasswordHash(), account.getEmailVerifiedAt() != null));
+				account.getPasswordHash(), account.getEmailVerifiedAt() != null, account.getCreatedAt()));
 	}
 
 	@Override

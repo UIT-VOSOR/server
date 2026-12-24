@@ -35,7 +35,7 @@ class EmailRenderer {
 					List.of("Xin chào, cảm ơn bạn đã đăng ký tài khoản VOSOR.",
 							"Vui lòng nhấn vào link sau để xác thực email:"),
 					new Link("Xác thực email", link(VERIFY_EMAIL_PATH, email.token())),
-					List.of("Link có hiệu lực trong 24 giờ và chỉ dùng được một lần.",
+					List.of("Link có hiệu lực trong 15 phút và chỉ dùng được một lần.",
 							"Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này."));
 			case PasswordReset email -> render("[VOSOR] Đặt lại mật khẩu",
 					List.of("Xin chào, chúng tôi nhận được yêu cầu đặt lại mật khẩu cho tài khoản VOSOR của bạn.",

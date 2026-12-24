@@ -87,6 +87,10 @@ class AccountEntity {
 		return accountType;
 	}
 
+	Instant getCreatedAt() {
+		return createdAt;
+	}
+
 	@Nullable Instant getEmailVerifiedAt() {
 		return emailVerifiedAt;
 	}

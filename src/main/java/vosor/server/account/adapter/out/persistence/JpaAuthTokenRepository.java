@@ -13,14 +13,25 @@ class JpaAuthTokenRepository implements AuthTokenRepository {
 
 	private final AuthTokenJpaRepository tokens;
 
-	JpaAuthTokenRepository(AuthTokenJpaRepository tokens) {
+	private final AccountJpaRepository accounts;
+
+	JpaAuthTokenRepository(AuthTokenJpaRepository tokens, AccountJpaRepository accounts) {
 		this.tokens = tokens;
+		this.accounts = accounts;
 	}
 
 	@Override
-	public void create(long accountId, AuthTokenPurpose purpose, String tokenHash, Instant createdAt,
+	public void replace(long accountId, AuthTokenPurpose purpose, String tokenHash, Instant createdAt,
 			Instant expiresAt) {
+		// Khóa tài khoản để hai lần phát đồng thời không để lại hai link cùng hiệu lực
+		accounts.lockById(accountId).orElseThrow();
+		tokens.invalidateUnused(accountId, purpose, createdAt);
 		tokens.save(new AuthTokenEntity(accountId, purpose, tokenHash, createdAt, expiresAt));
+	}
+
+	@Override
+	public void changeExpiry(String tokenHash, Instant expiresAt) {
+		tokens.changeExpiry(tokenHash, expiresAt);
 	}
 
 	@Override

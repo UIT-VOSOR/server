@@ -70,6 +70,7 @@ class SecurityConfig {
 						// Đăng ký, xác thực email, quên mật khẩu (UC01, UC03)
 						.requestMatchers(HttpMethod.POST,
 								ApiPaths.V1 + "/auth/register", ApiPaths.V1 + "/auth/verify-email",
+								ApiPaths.V1 + "/auth/resend-verification",
 								ApiPaths.V1 + "/auth/forgot-password", ApiPaths.V1 + "/auth/reset-password",
 								ApiPaths.V1 + "/auth/reset-password/check").permitAll()
 						// Portfolio công khai và danh mục lĩnh vực (BR15, UC06)

@@ -7,7 +7,7 @@ public sealed interface EmailMessage {
 	String to();
 
 	/**
-	 * Link xác thực email đăng ký, hiệu lực 24 giờ (UC01-BR3).
+	 * Link xác thực email đăng ký, hiệu lực 15 phút (UC01-BR3).
 	 *
 	 * @param token giá trị gốc của token dùng một lần
 	 */

@@ -11,6 +11,12 @@ public enum RateLimit {
 	/** Theo email đã chuẩn hóa. */
 	PASSWORD_RESET(3, Duration.ofHours(1)),
 
+	/** Khoảng cách giữa hai lần gửi lại link xác thực email (UC01-BR9), theo email đã chuẩn hóa. */
+	VERIFICATION_RESEND_INTERVAL(1, Duration.ofSeconds(60)),
+
+	/** Số lần gửi lại link xác thực email (UC01-BR9), theo email đã chuẩn hóa. */
+	VERIFICATION_RESEND(3, Duration.ofHours(1)),
+
 	/** Theo IP, chỉ tính request chưa đăng nhập. */
 	GUEST_API(100, Duration.ofMinutes(1)),
 

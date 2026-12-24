@@ -81,7 +81,9 @@ class RegistrationTests {
 
 			SentEmail mail = awaitMail(email, 1);
 			assertThat(mail.subject()).isEqualTo("[VOSOR] Xác thực email đăng ký tài khoản");
-			assertThat(tokenLifetime(email, "EMAIL_VERIFICATION")).isEqualTo(Duration.ofHours(24));
+			awaitDeliveryRecorded(email);
+			assertThat(tokenLifetime(email, "EMAIL_VERIFICATION")).isBetween(Duration.ofMinutes(15),
+					Duration.ofMinutes(16));
 		}
 
 		@Test
@@ -150,7 +152,64 @@ class RegistrationTests {
 
 	}
 
-	/** Quyết định 24/12/2026 (#24): link hết hạn thì xóa tài khoản chưa xác thực, email đăng ký lại được. */
+	/** UC01-BR9. */
+	@Nested
+	class ResendingVerificationLink {
+
+		@Test
+		void newLinkReplacesOldOne() {
+			register(email, "SPONSOR", AccountFixtures.PASSWORD);
+			String oldToken = tokenIn(awaitMail(email, 1));
+			registeredTwoDaysAgo(email);
+
+			assertThat(resend(email.toUpperCase())).hasStatus(HttpStatus.ACCEPTED);
+
+			String newToken = tokenIn(awaitMail(email, 2));
+			assertProblem(verify(oldToken), HttpStatus.BAD_REQUEST, "INVALID_VERIFICATION_LINK");
+			assertThat(verify(newToken)).hasStatus(HttpStatus.NO_CONTENT);
+			assertThat(api.login(email, AccountFixtures.PASSWORD)).hasStatusOk();
+		}
+
+		@Test
+		void worksAfterPreviousLinkExpired() {
+			register(email, "SPONSOR", AccountFixtures.PASSWORD);
+			awaitMail(email, 1);
+			expireRegistration(email);
+
+			assertThat(resend(email)).hasStatus(HttpStatus.ACCEPTED);
+
+			String token = tokenIn(awaitMail(email, 2));
+			registration.discardExpired();
+			assertThat(verify(token)).hasStatus(HttpStatus.NO_CONTENT);
+		}
+
+		@Test
+		void unknownOrVerifiedEmailIsReported() {
+			assertProblem(resend(email), HttpStatus.NOT_FOUND, "EMAIL_NOT_REGISTERED");
+			assertProblem(resend(fixtures.account("SPONSOR").email()), HttpStatus.CONFLICT, "EMAIL_ALREADY_VERIFIED");
+		}
+
+		@Test
+		void mustWaitAMinuteAfterRegistrationAndAfterEachResend() {
+			String address = fixtures.unverifiedAccount("SPONSOR").email();
+			assertResendLimited(address);
+
+			registeredTwoDaysAgo(address);
+			assertThat(resend(address)).hasStatus(HttpStatus.ACCEPTED);
+			assertResendLimited(address);
+		}
+
+		private void assertResendLimited(String address) {
+			MvcTestResult result = resend(address);
+			assertProblem(result, HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
+			assertThat(ApiClient.<String>read(result, "$.detail"))
+					.isEqualTo("Bạn đã yêu cầu gửi lại quá nhiều lần. Vui lòng thử lại sau.");
+			assertThat(Integer.parseInt(result.getResponse().getHeader("Retry-After"))).isBetween(1, 60);
+		}
+
+	}
+
+	/** UC01-BR1, BR8: link mới nhất hết hạn thì xóa tài khoản chưa xác thực, email đăng ký lại được. */
 	@Nested
 	class ExpiredRegistrations {
 
@@ -181,6 +240,11 @@ class RegistrationTests {
 					insert into auth_tokens (account_id, purpose, token_hash, expires_at)
 					values (?, 'EMAIL_VERIFICATION', gen_random_uuid()::text, now() + interval '1 hour')
 					""").param(linkStillValid.id()).update();
+			// Link cũ đã bị vô hiệu thì không giữ tài khoản lại, dù chưa tới hạn
+			jdbc.sql("""
+					insert into auth_tokens (account_id, purpose, token_hash, expires_at, used_at)
+					values (?, 'EMAIL_VERIFICATION', gen_random_uuid()::text, now() + interval '1 hour', now())
+					""").param(expired.id()).update();
 			jdbc.sql("""
 					insert into warnings (account_id, admin_id, message, expires_at)
 					values (?, ?, 'Cảnh cáo', now() + interval '7 days')
@@ -237,6 +301,18 @@ class RegistrationTests {
 		}
 
 		@Test
+		void newLinkInvalidatesOldOne() {
+			Login account = fixtures.account("SPONSOR");
+			requestLink(account.email());
+			String oldToken = tokenIn(awaitMail(account.email(), 1));
+			requestLink(account.email());
+			String newToken = tokenIn(awaitMail(account.email(), 2));
+
+			assertProblem(reset(oldToken, NEW_PASSWORD), HttpStatus.BAD_REQUEST, "INVALID_RESET_LINK");
+			assertThat(reset(newToken, NEW_PASSWORD)).hasStatus(HttpStatus.NO_CONTENT);
+		}
+
+		@Test
 		void expiredLinkIsRejected() {
 			Login account = fixtures.account("SPONSOR");
 			requestLink(account.email());
@@ -286,6 +362,10 @@ class RegistrationTests {
 		return api.post("/auth/verify-email", "{\"token\": \"%s\"}".formatted(token));
 	}
 
+	private MvcTestResult resend(String address) {
+		return api.post("/auth/resend-verification", "{\"email\": \"%s\"}".formatted(address));
+	}
+
 	private MvcTestResult requestLink(String address) {
 		return api.post("/auth/forgot-password", "{\"email\": \"%s\"}".formatted(address));
 	}
@@ -304,6 +384,15 @@ class RegistrationTests {
 		return mails.sentTo(to).getLast();
 	}
 
+	/** Thời hạn link được tính lại ngay sau khi gửi; chờ xong rồi mới sửa thời hạn trong test. */
+	private void awaitDeliveryRecorded(String address) {
+		await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.sql("""
+				select t.expires_at > t.created_at + interval '15 minutes'
+				from auth_tokens t join accounts a on a.id = t.account_id
+				where a.email = ? order by t.id desc limit 1
+				""").param(address).query(Boolean.class).single());
+	}
+
 	private static String tokenIn(SentEmail mail) {
 		Matcher matcher = LINK_TOKEN.matcher(mail.text());
 		assertThat(matcher.find()).isTrue();
@@ -319,6 +408,7 @@ class RegistrationTests {
 	}
 
 	private void expireRegistration(String address) {
+		awaitDeliveryRecorded(address);
 		jdbc.sql("""
 				update auth_tokens set expires_at = now()
 				where account_id = (select id from accounts where email = ?)

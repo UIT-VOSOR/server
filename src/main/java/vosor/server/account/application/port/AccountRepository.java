@@ -34,7 +34,7 @@ public interface AccountRepository {
 	boolean lockAndCheckVerified(long accountId);
 
 	/**
-	 * Xóa tài khoản chưa xác thực email, đăng ký trước {@code registeredBefore} và không còn link xác thực nào hiệu lực.
+	 * Xóa tài khoản chưa xác thực email, đăng ký trước {@code registeredBefore} và link xác thực mới nhất đã hết hạn.
 	 * Giữ lại tài khoản từng bị cảnh cáo hoặc chặn.
 	 *
 	 * @param email chỉ xét email này; {@code null} là mọi tài khoản

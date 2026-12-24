@@ -26,10 +26,13 @@ public class AccountEmailService {
 		this.emails = emails;
 	}
 
+	/** Thời hạn link tính từ lúc dịch vụ email nhận thư; gửi lỗi thì tính từ lúc tạo link (UC01-BR3). */
 	public void sendVerificationLink(long accountId) {
-		accounts.findEmail(accountId).filter(email -> !email.verified())
-				.ifPresent(email -> emails.send(new EmailMessage.EmailVerification(email.address(),
-						tokens.issue(accountId, AuthTokenPurpose.EMAIL_VERIFICATION))));
+		accounts.findEmail(accountId).filter(email -> !email.verified()).ifPresent(email -> {
+			String token = tokens.issue(accountId, AuthTokenPurpose.EMAIL_VERIFICATION);
+			emails.send(new EmailMessage.EmailVerification(email.address(), token));
+			tokens.restartLifetime(token, AuthTokenPurpose.EMAIL_VERIFICATION);
+		});
 	}
 
 	public void sendPasswordResetLink(long accountId) {

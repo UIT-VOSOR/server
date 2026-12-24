@@ -7,7 +7,11 @@ import vosor.server.account.domain.AuthTokenPurpose;
 
 public interface AuthTokenRepository {
 
-	void create(long accountId, AuthTokenPurpose purpose, String tokenHash, Instant createdAt, Instant expiresAt);
+	/** Vô hiệu các token chưa dùng cùng mục đích của tài khoản rồi tạo token mới, để chỉ link mới nhất dùng được. */
+	void replace(long accountId, AuthTokenPurpose purpose, String tokenHash, Instant createdAt, Instant expiresAt);
+
+	/** Đổi thời hạn của token; không làm gì nếu token đã dùng hoặc đã bị vô hiệu. */
+	void changeExpiry(String tokenHash, Instant expiresAt);
 
 	/**
 	 * Đánh dấu token đã dùng trong một câu lệnh nguyên tử: hai request đồng thời thì chỉ một request thành công.

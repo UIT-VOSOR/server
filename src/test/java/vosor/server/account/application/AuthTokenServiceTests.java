@@ -62,6 +62,30 @@ class AuthTokenServiceTests {
 	}
 
 	@Test
+	void newTokenInvalidatesOlderOnesOfSamePurposeOnly() {
+		String other = tokens.issue(accountId, EMAIL_VERIFICATION);
+		String old = tokens.issue(accountId, PASSWORD_RESET);
+		String latest = tokens.issue(accountId, PASSWORD_RESET);
+
+		assertThat(tokens.consume(old, PASSWORD_RESET)).isEmpty();
+		assertThat(tokens.consume(latest, PASSWORD_RESET)).contains(accountId);
+		assertThat(tokens.consume(other, EMAIL_VERIFICATION)).contains(accountId);
+	}
+
+	@Test
+	void restartingLifetimeDoesNotReviveInvalidatedToken() {
+		String old = tokens.issue(accountId, EMAIL_VERIFICATION);
+		String latest = tokens.issue(accountId, EMAIL_VERIFICATION);
+		jdbc.sql("update auth_tokens set expires_at = now() where account_id = ?").param(accountId).update();
+
+		tokens.restartLifetime(old, EMAIL_VERIFICATION);
+		tokens.restartLifetime(latest, EMAIL_VERIFICATION);
+
+		assertThat(tokens.consume(old, EMAIL_VERIFICATION)).isEmpty();
+		assertThat(tokens.consume(latest, EMAIL_VERIFICATION)).contains(accountId);
+	}
+
+	@Test
 	void storesOnlyHashOfRandomToken() {
 		String token = tokens.issue(accountId, PASSWORD_RESET);
 
@@ -71,7 +95,7 @@ class AuthTokenServiceTests {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "EMAIL_VERIFICATION,1440", "PASSWORD_RESET,30" })
+	@CsvSource({ "EMAIL_VERIFICATION,15", "PASSWORD_RESET,30" })
 	void lifetimeDependsOnPurpose(AuthTokenPurpose purpose, long minutes) {
 		tokens.issue(accountId, purpose);
 

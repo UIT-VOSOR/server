@@ -33,15 +33,24 @@ public class AuthTokenService {
 		this.tokens = tokens;
 	}
 
-	/** Tạo token và trả về giá trị gốc để đưa vào link; không ghi giá trị này vào log hay CSDL. */
+	/**
+	 * Tạo token và trả về giá trị gốc để đưa vào link; không ghi giá trị này vào log hay CSDL. Các token cũ cùng mục đích
+	 * của tài khoản bị vô hiệu.
+	 */
 	@Transactional
 	public String issue(long accountId, AuthTokenPurpose purpose) {
 		byte[] bytes = new byte[TOKEN_BYTES];
 		random.nextBytes(bytes);
 		String token = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
 		Instant now = Instant.now();
-		tokens.create(accountId, purpose, hash(token), now, now.plus(purpose.timeToLive()));
+		tokens.replace(accountId, purpose, hash(token), now, now.plus(purpose.timeToLive()));
 		return token;
+	}
+
+	/** Tính lại thời hạn từ thời điểm hiện tại; token đã dùng hoặc đã bị vô hiệu thì giữ nguyên. */
+	@Transactional
+	public void restartLifetime(String token, AuthTokenPurpose purpose) {
+		tokens.changeExpiry(hash(token), Instant.now().plus(purpose.timeToLive()));
 	}
 
 	/**

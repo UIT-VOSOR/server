@@ -31,7 +31,8 @@ interface AccountJpaRepository extends Repository<AccountEntity, Long> {
 			  and a.created_at <= :registeredBefore
 			  and (cast(:email as varchar) is null or a.email = cast(:email as varchar))
 			  and not exists (select 1 from auth_tokens t
-				  where t.account_id = a.id and t.purpose = 'EMAIL_VERIFICATION' and t.expires_at > :now)
+				  where t.account_id = a.id and t.purpose = 'EMAIL_VERIFICATION'
+				  and t.used_at is null and t.expires_at > :now)
 			  and not exists (select 1 from warnings w where w.account_id = a.id)
 			  and not exists (select 1 from account_blocks b where b.account_id = a.id)
 			for update of a skip locked

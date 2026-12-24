@@ -29,7 +29,7 @@ class RegistrationController {
 	@ResponseStatus(HttpStatus.CREATED)
 	@SecurityRequirements
 	@Operation(summary = "Đăng ký tài khoản tổ chức", description = """
-			Tạo tài khoản kèm portfolio (UC01) và gửi link xác thực hiệu lực 24 giờ tới email. Không tự đăng nhập. \
+			Tạo tài khoản kèm portfolio (UC01) và gửi link xác thực hiệu lực 15 phút tới email. Không tự đăng nhập. \
 			Không xác thực trước khi link hết hạn thì tài khoản bị xóa và email đăng ký lại được. Mã lỗi: \
 			VALIDATION_FAILED, INVALID_PASSWORD (400), EMAIL_TAKEN (409).""")
 	void register(@Valid @RequestBody RegisterRequest request) {
@@ -48,6 +48,18 @@ class RegistrationController {
 			Dùng token trong link của email, chỉ dùng được một lần. Mã lỗi: INVALID_VERIFICATION_LINK (400).""")
 	void verifyEmail(@Valid @RequestBody LinkTokenRequest request) {
 		registration.verifyEmail(request.token());
+	}
+
+	@PostMapping("/resend-verification")
+	@ResponseStatus(HttpStatus.ACCEPTED)
+	@SecurityRequirements
+	@Operation(summary = "Gửi lại link xác thực email", description = """
+			Dùng ở màn hình sau đăng ký, hoặc khi đăng nhập gặp EMAIL_NOT_VERIFIED (UC01-BR9). Link mới hiệu lực 15 phút \
+			và vô hiệu link cũ. Mã lỗi: VALIDATION_FAILED (400), EMAIL_NOT_REGISTERED (404), EMAIL_ALREADY_VERIFIED \
+			(409), RATE_LIMITED (429, cách lần gửi trước chưa đủ 60 giây hoặc quá 3 lần mỗi giờ; số giây cần chờ ở \
+			header Retry-After).""")
+	void resendVerification(@Valid @RequestBody ResendVerificationRequest request) {
+		registration.resendVerificationLink(request.email());
 	}
 
 }

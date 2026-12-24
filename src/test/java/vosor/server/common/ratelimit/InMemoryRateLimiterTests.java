@@ -28,7 +28,8 @@ class InMemoryRateLimiterTests {
 
 	/** Ngưỡng đã chốt trong ASR-07. */
 	@ParameterizedTest
-	@CsvSource({ "LOGIN,10,60", "PASSWORD_RESET,3,3600", "GUEST_API,100,60", "AI_ASSISTANT,10,60" })
+	@CsvSource({ "LOGIN,10,60", "PASSWORD_RESET,3,3600", "VERIFICATION_RESEND_INTERVAL,1,60",
+			"VERIFICATION_RESEND,3,3600", "GUEST_API,100,60", "AI_ASSISTANT,10,60" })
 	void allowsExactlyTheAgreedNumberOfCalls(RateLimit limit, int permits, long windowSeconds) {
 		for (int i = 0; i < permits; i++) {
 			limiter.acquire(limit, "a");

@@ -104,7 +104,7 @@ vosor:
   auth:
     # Xóa login_sessions đã hết hạn, chạy lúc 3 giờ 30 sáng hằng ngày
     session-cleanup-cron: "0 30 3 * * *"
-    # Xóa tài khoản không xác thực email trước khi link 24 giờ hết hạn, chạy mỗi giờ ở phút 15
+    # Xóa tài khoản chưa xác thực email mà link mới nhất (15 phút) đã hết hạn, chạy mỗi giờ ở phút 15
     registration-cleanup-cron: "0 15 * * * *"
 
 springdoc:

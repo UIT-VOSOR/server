@@ -30,7 +30,7 @@ class EmailRendererTests {
 
 				https://web.test/verify-email?token=tok-1_x
 
-				Link có hiệu lực trong 24 giờ và chỉ dùng được một lần.
+				Link có hiệu lực trong 15 phút và chỉ dùng được một lần.
 
 				Nếu bạn không thực hiện đăng ký, vui lòng bỏ qua email này.
 
