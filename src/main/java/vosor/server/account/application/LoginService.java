@@ -5,6 +5,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,8 @@ import vosor.server.common.SessionRealm;
  */
 @Service
 public class LoginService {
+
+	private static final Logger log = LoggerFactory.getLogger(LoginService.class);
 
 	private final CredentialRepository credentials;
 
@@ -49,32 +53,52 @@ public class LoginService {
 		AccountCredential account = verify(SessionRealm.ORGANIZATION, email, password, credentials::findAccount,
 				AccountCredential::passwordHash);
 		if (!account.emailVerified()) {
+			logOutcome(SessionRealm.ORGANIZATION, "email_not_verified", account.id());
 			// MSG 10
 			throw new BusinessException(HttpStatus.FORBIDDEN, "EMAIL_NOT_VERIFIED",
 					"Tài khoản chưa xác thực email. Vui lòng kiểm tra email và nhấn link xác thực.");
 		}
-		return sessions.openForAccount(account.id());
+		IssuedSession session = sessions.openForAccount(account.id());
+		logOutcome(SessionRealm.ORGANIZATION, "success", account.id());
+		return session;
 	}
 
 	public IssuedSession loginAdmin(String email, String password) {
 		AdminCredential admin = verify(SessionRealm.ADMIN, email, password, credentials::findAdmin,
 				AdminCredential::passwordHash);
-		return sessions.openForAdmin(admin.id());
+		IssuedSession session = sessions.openForAdmin(admin.id());
+		logOutcome(SessionRealm.ADMIN, "success", admin.id());
+		return session;
 	}
 
 	private <T> T verify(SessionRealm realm, String rawEmail, String password, Function<String, Optional<T>> finder,
 			Function<T, String> passwordHash) {
 		String email = EmailAddress.normalize(rawEmail);
 		if (!throttle.tryBegin(realm, email, Instant.now())) {
+			logFailure(realm, "locked", email);
 			throw locked();
 		}
 		Optional<T> credential = finder.apply(email);
 		boolean matches = passwordHasher.matches(password, credential.map(passwordHash).orElse(unknownEmailHash));
 		if (credential.isEmpty() || !matches) {
-			throw throttle.fail(realm, email, Instant.now()) ? locked() : invalidCredentials();
+			boolean lockedNow = throttle.fail(realm, email, Instant.now());
+			logFailure(realm, lockedNow ? "locked" : "invalid_credentials", email);
+			throw lockedNow ? locked() : invalidCredentials();
 		}
 		throttle.succeed(realm, email);
 		return credential.get();
+	}
+
+	private static void logOutcome(SessionRealm realm, String outcome, long userId) {
+		log.atInfo().addKeyValue("event", "login").addKeyValue("realm", realm).addKeyValue("outcome", outcome)
+				.addKeyValue("user_id", userId).log("Đăng nhập {} {}: {}", realm, userId, outcome);
+	}
+
+	/** Email được che, vì người dùng có thể gõ nhầm mật khẩu vào ô email. */
+	private static void logFailure(SessionRealm realm, String outcome, String email) {
+		String masked = EmailAddress.mask(email);
+		log.atWarn().addKeyValue("event", "login").addKeyValue("realm", realm).addKeyValue("outcome", outcome)
+				.addKeyValue("email", masked).log("Đăng nhập {} {}: {}", realm, masked, outcome);
 	}
 
 	/** MSG 9. */

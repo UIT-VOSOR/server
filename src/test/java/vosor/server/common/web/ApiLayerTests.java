@@ -43,6 +43,7 @@ import vosor.server.common.BusinessException;
 import vosor.server.common.Cursor;
 import vosor.server.common.CursorPage;
 import vosor.server.common.CursorPageRequest;
+import vosor.server.common.RateLimiter;
 import vosor.server.common.ResourceNotFoundException;
 import vosor.server.common.SessionAuthenticator;
 
@@ -53,7 +54,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * API quản trị), CORS và phân vùng bảo mật.
  */
 @WebMvcTest(controllers = { ApiLayerTests.SampleController.class, ApiLayerTests.SampleAdminController.class })
-@Import({ SecurityConfig.class, WebConfig.class, ProblemDetailSecurityHandler.class, DefaultSessionCookies.class })
+@Import({ SecurityConfig.class, WebConfig.class, ProblemDetailSecurityHandler.class, DefaultSessionCookies.class,
+		ClientIpResolver.class })
 @TestPropertySource(properties = "vosor.cors.allowed-origins=http://localhost:3000")
 @ActiveProfiles(ApiLayerTests.PROFILE)
 class ApiLayerTests {
@@ -67,6 +69,9 @@ class ApiLayerTests {
 	/** Module account cài đặt; test này dùng {@code @WithMockUser} thay cho token. */
 	@MockitoBean
 	SessionAuthenticator sessionAuthenticator;
+
+	@MockitoBean
+	RateLimiter rateLimiter;
 
 	@Nested
 	@WithMockUser(roles = "VOLUNTEER")

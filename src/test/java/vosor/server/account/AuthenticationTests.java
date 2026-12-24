@@ -9,7 +9,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpHeaders;
@@ -26,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.WebApplicationContext;
 
 import vosor.server.TestcontainersConfiguration;
 import vosor.server.account.AccountFixtures.Login;
@@ -34,10 +34,11 @@ import vosor.server.common.ApiPaths;
 import vosor.server.common.AuthenticatedUser;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 /** Đăng nhập, phiên và phân quyền ba lớp (vai trò, sở hữu, trạng thái tài khoản) trên chuỗi filter và CSDL thật. */
 @SpringBootTest
-@AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 @ActiveProfiles({ "dev", AuthenticationTests.PROFILE })
 class AuthenticationTests {
@@ -56,7 +57,11 @@ class AuthenticationTests {
 	static final String ADMIN_COOKIE = "vosor_admin_session";
 
 	@Autowired
+	WebApplicationContext context;
+
 	MockMvcTester mvc;
+
+	static int nextIp = 1;
 
 	@Autowired
 	JdbcClient jdbc;
@@ -69,6 +74,13 @@ class AuthenticationTests {
 	@BeforeEach
 	void setUp() {
 		fixtures = new AccountFixtures(jdbc);
+		// Mỗi test một IP, để không chạm giới hạn đăng nhập theo IP
+		String ip = "203.0.113." + nextIp++;
+		mvc = MockMvcTester.from(context, builder -> builder.apply(springSecurity())
+				.defaultRequest(get("/").with(request -> {
+					request.setRemoteAddr(ip);
+					return request;
+				})).build());
 	}
 
 	@Nested

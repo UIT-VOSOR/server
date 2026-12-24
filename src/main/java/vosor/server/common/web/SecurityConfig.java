@@ -1,5 +1,6 @@
 package vosor.server.common.web;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -10,8 +11,10 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import vosor.server.common.ApiPaths;
+import vosor.server.common.RateLimiter;
 import vosor.server.common.SessionAuthenticator;
 import vosor.server.common.SessionCookies;
 import vosor.server.common.UserRole;
@@ -26,7 +29,7 @@ import vosor.server.common.UserRole;
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
-@EnableConfigurationProperties(SessionCookieProperties.class)
+@EnableConfigurationProperties({ SessionCookieProperties.class, ClientIpProperties.class })
 class SecurityConfig {
 
 	private static final String[] ALL_ROLES = { UserRole.VOLUNTEER.name(), UserRole.SPONSOR.name(),
@@ -34,7 +37,9 @@ class SecurityConfig {
 
 	@Bean
 	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler,
-			SessionAuthenticator authenticator, SessionCookies cookies) {
+			SessionAuthenticator authenticator, SessionCookies cookies, ClientIpResolver clientIps,
+			RateLimiter rateLimiter,
+			@Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
 		http
 				.cors(Customizer.withDefaults())
 				// Không dùng CSRF token: cookie phiên là SameSite=Lax, và CorsFilter từ chối (403) mọi request có Origin
@@ -46,6 +51,8 @@ class SecurityConfig {
 				.httpBasic(basic -> basic.disable())
 				.logout(logout -> logout.disable())
 				.addFilterBefore(new SessionAuthenticationFilter(authenticator, cookies),
+						AnonymousAuthenticationFilter.class)
+				.addFilterBefore(new RequestGuardFilter(clientIps, rateLimiter, exceptionResolver),
 						AnonymousAuthenticationFilter.class)
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint(problemHandler)

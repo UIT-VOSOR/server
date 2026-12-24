@@ -67,6 +67,9 @@ vosor:
     completed-retention: 30d
     cleanup-cron: "0 0 3 * * *"
 
+  rate-limit:
+    # Giải phóng bộ nhớ của các IP/email không còn bị tính, mỗi 10 phút
+    cleanup-cron: "0 */10 * * * *"
   session-cookie:
     # Cookie phiên của Web chỉ gửi qua HTTPS; tên miền đặt theo môi trường
     secure: true

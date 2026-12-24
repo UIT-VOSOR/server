@@ -32,6 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import vosor.server.common.AuthenticatedUser;
 import vosor.server.common.BusinessException;
+import vosor.server.common.RateLimitExceededException;
 
 /**
  * Chuyển mọi lỗi của API thành {@link ProblemDetail} (RFC 9457) với định dạng thống nhất:
@@ -58,6 +59,13 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	@ExceptionHandler(BusinessException.class)
 	ProblemDetail handleBusiness(BusinessException ex, HttpServletRequest request) {
 		return withInstance(problem(ex.getStatus(), ex.getMessage(), ex.getCode()), request);
+	}
+
+	@ExceptionHandler(RateLimitExceededException.class)
+	ResponseEntity<ProblemDetail> handleRateLimit(RateLimitExceededException ex, HttpServletRequest request) {
+		return ResponseEntity.status(ex.getStatus())
+				.header(HttpHeaders.RETRY_AFTER, Long.toString(ex.getRetryAfterSeconds()))
+				.body(handleBusiness(ex, request));
 	}
 
 	/** Ràng buộc {@code @Validated} ở tầng service. */

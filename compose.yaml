@@ -36,16 +36,27 @@ services:
       # Để trống giá trị: chỉ truyền vào container khi có trong .env hoặc shell (bắt buộc với profile prod)
       AUTH_TOKEN_SECRET:
       SESSION_COOKIE_DOMAIN:
+      WEB_PROXY_SECRET:
       R2_ENDPOINT:
       R2_BUCKET:
       R2_ACCESS_KEY_ID:
       R2_SECRET_ACCESS_KEY:
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      # Log JSON của profile prod, giữ 30 ngày
+      - server-logs:/app/logs
+    logging:
+      # Giới hạn log console mà Docker giữ lại
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
+  server-logs:
   postgres-data:

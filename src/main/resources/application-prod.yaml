@@ -5,6 +5,21 @@ spring:
     username: ${POSTGRES_USERNAME}
     password: ${POSTGRES_PASSWORD}
 
+logging:
+  file:
+    # Trong container, thư mục này là volume (compose.yaml). Ghi song song ra console
+    name: /app/logs/server.log
+  structured:
+    format:
+      # Mỗi dòng một JSON (Elastic Common Schema), kèm các cặp khóa - giá trị của log
+      file: ecs
+  logback:
+    rollingpolicy:
+      # Mỗi ngày (và mỗi 50MB) một file nén, giữ 30 ngày (ASR-19)
+      max-file-size: 50MB
+      max-history: 30
+      clean-history-on-start: true
+
 vosor:
   cors:
     # Danh sách origin phân tách bằng dấu phẩy, ví dụ https://vosor.brakenull.dev
@@ -15,6 +30,11 @@ vosor:
   auth:
     # Khóa ký token phiên, ít nhất 32 byte. Đổi khóa làm mọi phiên đang có mất hiệu lực
     token-secret: ${AUTH_TOKEN_SECRET}
+  client-ip:
+    # Backend chỉ nhận request qua Cloudflare Tunnel (C-TEC-10) nên header CF-Connecting-IP đáng tin
+    behind-cloudflare: true
+    # Khóa dùng chung với Web, để Server Component chuyển tiếp IP người dùng
+    web-proxy-secret: ${WEB_PROXY_SECRET}
   storage:
     # Bucket riêng tư trên Cloudflare R2 (C-TEC-11)
     r2:
