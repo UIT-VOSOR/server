@@ -7,8 +7,19 @@ spring:
   flyway:
     # Thêm dữ liệu mẫu (lĩnh vực ban đầu) cho dev/test; prod chỉ chạy db/migration
     locations: classpath:db/migration, classpath:db/seed
+  mail:
+    # Chỉ dùng khi MAIL_DELIVERY=smtp
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
 
 vosor:
+  mail:
+    # file: ghi email ra thư mục tạm (đường dẫn có trong log), không gửi thật. smtp: gửi thật
+    delivery: ${MAIL_DELIVERY:file}
+    from: ${MAIL_FROM:noreply@brakenull.dev}
+    web-base-url: ${WEB_BASE_URL:http://localhost:3000}
   cors:
     # Dev server của Web (Web client và Web admin chung một ứng dụng Next.js)
     allowed-origins:

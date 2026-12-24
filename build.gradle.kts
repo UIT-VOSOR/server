@@ -26,6 +26,7 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	implementation("org.springframework.boot:spring-boot-starter-validation")
 	implementation("org.springframework.boot:spring-boot-starter-webmvc")
+	implementation("org.springframework.boot:spring-boot-starter-mail")
 	implementation("org.springframework.modulith:spring-modulith-starter-core")
 	implementation("org.springframework.modulith:spring-modulith-starter-jpa")
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
@@ -57,6 +58,8 @@ dependencyManagement {
 tasks.withType<Test> {
 	// Test không đi qua main(), nên đặt múi giờ JVM ở đây (xem ServerApplication)
 	systemProperty("user.timezone", "UTC")
+	// Không gửi email thật khi chạy test, kể cả khi shell đã nạp .env
+	environment("MAIL_DELIVERY", "file")
 	useJUnitPlatform()
 }
 

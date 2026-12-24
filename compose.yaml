@@ -41,6 +41,13 @@ services:
       R2_BUCKET:
       R2_ACCESS_KEY_ID:
       R2_SECRET_ACCESS_KEY:
+      MAIL_DELIVERY:
+      MAIL_HOST:
+      MAIL_PORT:
+      MAIL_USERNAME:
+      MAIL_PASSWORD:
+      MAIL_FROM:
+      WEB_BASE_URL:
     ports:
       - "${SERVER_PORT:-8080}:8080"
     volumes:

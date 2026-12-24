@@ -26,6 +26,18 @@ spring:
       republish-outstanding-events-on-restart: true
       # Giữ bản ghi đã hoàn tất (completion_date) để tra cứu; dọn định kỳ theo vosor.events bên dưới
       completion-mode: update
+  mail:
+    # SMTP của Resend; máy chủ và tài khoản đặt theo môi trường
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      # Bắt buộc mã hóa, không gửi mật khẩu qua kết nối thường
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      # Mặc định của JavaMail là chờ vô hạn
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
   task:
     scheduling:
       # Thread pool chạy @Scheduled; tăng khi có job dài chạy đồng thời
@@ -46,7 +58,16 @@ spring:
         # Trả Page dưới dạng PagedModel: { "content": [...], "page": { size, number, totalElements, totalPages } }
         serialization-mode: via-dto
 
+logging:
+  level:
+    # Ghi một dòng INFO mỗi lần job thử lại chạy; FailedEventRetryJob đã tự ghi log khi bỏ sự kiện
+    org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
+
 management:
+  health:
+    mail:
+      # Máy chủ email lỗi không được làm Backend bị coi là hỏng (ASR-06)
+      enabled: false
   endpoints:
     web:
       exposure:
@@ -66,6 +87,13 @@ vosor:
     # Xóa event_publication đã hoàn tất cũ hơn khoảng này, chạy lúc 3 giờ sáng hằng ngày
     completed-retention: 30d
     cleanup-cron: "0 0 3 * * *"
+    retry:
+      # Phát lại sự kiện mà listener xử lý lỗi (email, thông báo): chờ 1, 2, 4... phút, tối đa 1 giờ giữa hai lần.
+      # Sau 8 lần (khoảng 2 giờ) thì bỏ, bản ghi giữ lại ở trạng thái ABANDONED
+      cron: "0 * * * * *"
+      max-attempts: 8
+      initial-delay: 1m
+      max-delay: 1h
 
   rate-limit:
     # Giải phóng bộ nhớ của các IP/email không còn bị tính, mỗi 10 phút

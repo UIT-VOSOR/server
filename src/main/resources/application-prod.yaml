@@ -4,6 +4,11 @@ spring:
     url: ${POSTGRES_URL}
     username: ${POSTGRES_USERNAME}
     password: ${POSTGRES_PASSWORD}
+  mail:
+    host: ${MAIL_HOST}
+    port: ${MAIL_PORT}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
 
 logging:
   file:
@@ -21,6 +26,12 @@ logging:
       clean-history-on-start: true
 
 vosor:
+  mail:
+    delivery: smtp
+    # Tên miền phải được xác thực (SPF/DKIM) trên Resend
+    from: ${MAIL_FROM}
+    # Link trong email trỏ tới Web, ví dụ https://vosor.brakenull.dev
+    web-base-url: ${WEB_BASE_URL}
   cors:
     # Danh sách origin phân tách bằng dấu phẩy, ví dụ https://vosor.brakenull.dev
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
