@@ -74,7 +74,7 @@ class JpaAccountRepository implements AccountRepository {
 		return ids.size();
 	}
 
-	/** Hibernate ghi lại mọi cột của entity, nên phải khóa dòng để không ghi đè thay đổi đồng thời. */
+	/** Khóa dòng để không ghi đè thay đổi đồng thời. */
 	private AccountEntity lock(long accountId) {
 		return accounts.lockById(accountId).orElseThrow();
 	}

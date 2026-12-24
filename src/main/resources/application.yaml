@@ -106,6 +106,8 @@ vosor:
     session-cleanup-cron: "0 30 3 * * *"
     # Xóa tài khoản chưa xác thực email mà link mới nhất (15 phút) đã hết hạn, chạy mỗi giờ ở phút 15
     registration-cleanup-cron: "0 15 * * * *"
+    # Đưa tài khoản hết cảnh cáo hiệu lực về Bình thường, chạy mỗi phút
+    warning-expiry-cron: "0 * * * * *"
 
 springdoc:
   swagger-ui:

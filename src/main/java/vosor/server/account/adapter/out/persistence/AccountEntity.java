@@ -15,6 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 import org.jspecify.annotations.Nullable;
@@ -22,8 +23,13 @@ import org.jspecify.annotations.Nullable;
 import vosor.server.account.domain.AccountType;
 import vosor.server.common.AccountStatus;
 
-/** Bảng {@code accounts}, kèm lĩnh vực của tổ chức ({@code account_fields}). */
+/**
+ * Bảng {@code accounts}, kèm lĩnh vực của tổ chức ({@code account_fields}).
+ *
+ * <p>Chỉ ghi cột đã đổi: {@code status}, {@code is_verified} còn được đổi bằng SQL khi cảnh cáo, chặn, thu hồi Verified.
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "accounts")
 class AccountEntity {
 

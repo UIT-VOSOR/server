@@ -1,5 +1,5 @@
 package vosor.server.marketplace;
 
-/** Chủ bài vừa xóa bài (UC58). */
+/** Bài vừa bị xóa, bởi chủ bài (UC58) hoặc Quản trị viên (UC38, UC44). */
 public record PostDeletedEvent(long postId, long authorAccountId) {
 }
