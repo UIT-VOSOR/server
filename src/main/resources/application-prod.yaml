@@ -15,6 +15,13 @@ vosor:
   auth:
     # Khóa ký token phiên, ít nhất 32 byte. Đổi khóa làm mọi phiên đang có mất hiệu lực
     token-secret: ${AUTH_TOKEN_SECRET}
+  storage:
+    # Bucket riêng tư trên Cloudflare R2 (C-TEC-11)
+    r2:
+      endpoint: ${R2_ENDPOINT}
+      bucket: ${R2_BUCKET}
+      access-key-id: ${R2_ACCESS_KEY_ID}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY}
 
 springdoc:
   # Không công khai Swagger UI/đặc tả trên production; file OpenAPI được xuất lúc build (./gradlew exportOpenApi)
