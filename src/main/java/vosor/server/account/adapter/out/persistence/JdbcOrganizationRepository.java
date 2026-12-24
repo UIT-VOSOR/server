@@ -2,6 +2,7 @@ package vosor.server.account.adapter.out.persistence;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -43,6 +44,11 @@ class JdbcOrganizationRepository implements OrganizationRepository {
 	@Override
 	public List<OrganizationData> findBySponsorPortfolioIds(Collection<Long> portfolioIds) {
 		return find("s.id in (:ids)", portfolioIds);
+	}
+
+	@Override
+	public Optional<OrganizationData> findPublic(long accountId) {
+		return find("a.email_verified_at is not null and a.id in (:ids)", List.of(accountId)).stream().findFirst();
 	}
 
 	@Override

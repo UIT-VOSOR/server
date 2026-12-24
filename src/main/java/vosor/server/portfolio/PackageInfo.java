@@ -19,8 +19,8 @@ public record PackageInfo(long id, long sponsorPortfolioId, String name, @Nullab
 		return status == OpenStatus.OPEN;
 	}
 
-	/** Một hiện vật; {@code estimatedValue} là giá trị ước tính, VNĐ. */
-	public record Item(String name, int quantity, @Nullable String unit, @Nullable BigDecimal estimatedValue) {
+	/** Một hiện vật; {@code id} giữ nguyên khi sửa Package, {@code estimatedValue} là giá trị ước tính, VNĐ. */
+	public record Item(long id, String name, int quantity, @Nullable String unit, @Nullable BigDecimal estimatedValue) {
 	}
 
 }

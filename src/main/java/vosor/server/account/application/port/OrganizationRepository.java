@@ -2,6 +2,7 @@ package vosor.server.account.application.port;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
@@ -17,6 +18,9 @@ public interface OrganizationRepository {
 	List<OrganizationData> findByVolunteerPortfolioIds(Collection<Long> portfolioIds);
 
 	List<OrganizationData> findBySponsorPortfolioIds(Collection<Long> portfolioIds);
+
+	/** Rỗng nếu không tồn tại hoặc chưa xác thực email. */
+	Optional<OrganizationData> findPublic(long accountId);
 
 	Set<Long> findBlockedAccountIds();
 

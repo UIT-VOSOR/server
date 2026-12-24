@@ -13,7 +13,7 @@ import vosor.server.account.ApiClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Tạo Proposal, Package bằng SQL (chưa có API, epic #70) và bài đăng bằng API. */
+/** Tạo Proposal, Package bằng SQL và bài đăng bằng API. */
 record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
 
 	long proposal(Login volunteer, String name) {

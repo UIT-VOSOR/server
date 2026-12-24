@@ -76,6 +76,10 @@ class SecurityConfig {
 						// Portfolio công khai và danh mục lĩnh vực (BR15, UC06)
 						.requestMatchers(HttpMethod.GET,
 								ApiPaths.V1 + "/organizations/*", ApiPaths.V1 + "/fields").permitAll()
+						// Proposal, Package của tổ chức (UC06)
+						.requestMatchers(HttpMethod.GET,
+								ApiPaths.V1 + "/organizations/*/proposals", ApiPaths.V1 + "/proposals/*",
+								ApiPaths.V1 + "/organizations/*/packages", ApiPaths.V1 + "/packages/*").permitAll()
 						// Marketplace: Khách xem bài Công khai (BR15, UC07, UC08)
 						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/posts", ApiPaths.V1 + "/posts/*").permitAll()
 						// Tài khoản bị chặn vẫn xem được trạng thái của mình

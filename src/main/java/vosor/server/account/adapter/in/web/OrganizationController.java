@@ -14,8 +14,8 @@ import vosor.server.account.application.PortfolioService;
 import vosor.server.common.ApiPaths;
 
 /**
- * Portfolio công khai, Khách cũng xem được (BR15). Chỉ gồm dữ liệu của module này; Proposal/Package (#28, #31), lịch sử
- * hợp tác và Post-report (Phase 3) do module sở hữu cung cấp ở endpoint riêng, vì account không gọi module nghiệp vụ.
+ * Portfolio công khai, Khách cũng xem được (BR15). Chỉ gồm dữ liệu của module này; Proposal/Package, lịch sử hợp tác và
+ * Post-report (Phase 3) do module sở hữu cung cấp ở endpoint riêng, vì account không gọi module nghiệp vụ.
  */
 @RestController
 @RequestMapping(ApiPaths.V1)

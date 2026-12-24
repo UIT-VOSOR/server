@@ -3,6 +3,7 @@ package vosor.server.account.application;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -42,6 +43,11 @@ class OrganizationDirectoryService implements OrganizationDirectory {
 	@Override
 	public Map<Long, Organization> findBySponsorPortfolioIds(Collection<Long> portfolioIds) {
 		return index(organizations.findBySponsorPortfolioIds(portfolioIds), Organization::portfolioId);
+	}
+
+	@Override
+	public Optional<Organization> findPublic(long accountId) {
+		return organizations.findPublic(accountId).map(this::toOrganization);
 	}
 
 	@Override

@@ -26,6 +26,20 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 	}
 
 	@Override
+	public boolean existsPendingWithProposal(long proposalId) {
+		return jdbc.sql("select exists (select 1 from negotiates where proposal_id = ? and status = 'PENDING')")
+				.param(proposalId).query(Boolean.class).single();
+	}
+
+	@Override
+	public boolean existsPendingWithPackage(long packageId) {
+		return jdbc.sql("""
+				select exists (select 1 from negotiate_packages np join negotiates n on n.id = np.negotiate_id
+				               where np.package_id = ? and n.status = 'PENDING')
+				""").param(packageId).query(Boolean.class).single();
+	}
+
+	@Override
 	public long create(NegotiateParties parties) {
 		long conversationId = jdbc.sql("insert into conversations (type) values ('NEGOTIATE') returning id")
 				.query(Long.class).single();

@@ -17,6 +17,7 @@ import vosor.server.account.application.port.AccountRepository;
 import vosor.server.account.application.port.VerificationRequestRepository;
 import vosor.server.common.BusinessException;
 import vosor.server.common.ResourceNotFoundException;
+import vosor.server.common.TextInput;
 
 /** Gửi (UC05) và duyệt (UC39) yêu cầu gắn tick xanh. Việc xác thực tổ chức diễn ra ngoài nền tảng (C-SCO-04). */
 @Service
