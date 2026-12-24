@@ -13,3 +13,9 @@ vosor:
     # Dev server của Web (Web client và Web admin chung một ứng dụng Next.js)
     allowed-origins:
       - http://localhost:3000
+  session-cookie:
+    # Dev chạy http://localhost
+    secure: false
+  auth:
+    # Khóa chỉ dùng cho dev/test, không phải secret; prod bắt buộc đặt AUTH_TOKEN_SECRET
+    token-secret: ${AUTH_TOKEN_SECRET:dev-only-token-secret-khong-dung-cho-prod}

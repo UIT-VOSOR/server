@@ -18,6 +18,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.AuthenticationTrustResolver;
 import org.springframework.security.authentication.AuthenticationTrustResolverImpl;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.FieldError;
@@ -29,6 +30,7 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import vosor.server.common.AuthenticatedUser;
 import vosor.server.common.BusinessException;
 
 /**
@@ -77,12 +79,20 @@ class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
 	/**
 	 * Lỗi phân quyền ném ra từ controller/service (method security). Người dùng chưa đăng nhập nhận 401, đã đăng nhập
-	 * nhận 403. Lỗi ở tầng filter do {@code ProblemDetailSecurityHandler} chuyển về đây.
+	 * nhận 403 (tài khoản bị chặn có mã riêng). Lỗi ở tầng filter do {@code ProblemDetailSecurityHandler} chuyển về đây.
 	 */
 	@ExceptionHandler(AccessDeniedException.class)
 	ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-		if (trustResolver.isAnonymous(SecurityContextHolder.getContext().getAuthentication())) {
+		Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+		if (trustResolver.isAnonymous(authentication)) {
 			return withInstance(unauthorized(), request);
+		}
+		if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user
+				&& user.isBlocked()) {
+			// MSG 11
+			return withInstance(problem(HttpStatus.FORBIDDEN,
+					"Tài khoản của bạn đang bị chặn. Bạn chỉ có quyền xem như Khách.",
+					ApiErrorCodes.ACCOUNT_BLOCKED), request);
 		}
 		return withInstance(problem(HttpStatus.FORBIDDEN, "Bạn không có quyền thực hiện thao tác này",
 				ApiErrorCodes.FORBIDDEN), request);

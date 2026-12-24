@@ -1,7 +1,7 @@
 /**
  * Tài khoản: đăng ký, đăng nhập, portfolio, lĩnh vực, xác minh, cảnh cáo, chặn.
  *
- * <p>TableGroup `Portfolio_Account` trong ERD. Bảng do module này sở hữu, module khác không được truy cập trực tiếp: admins, accounts, auth_tokens, volunteer_portfolios, sponsor_portfolios, fields, account_fields, verification_requests, verification_revocations, warnings, account_blocks.
+ * <p>TableGroup `Portfolio_Account` trong ERD. Bảng do module này sở hữu, module khác không được truy cập trực tiếp: admins, accounts, auth_tokens, login_sessions, volunteer_portfolios, sponsor_portfolios, fields, account_fields, verification_requests, verification_revocations, warnings, account_blocks.
  *
  * <p>Package gốc là API công khai (interface dịch vụ, DTO, sự kiện); mọi sub-package là internal. Bên trong module
  * theo Clean Architecture, phụ thuộc chỉ hướng vào trong (kiểm tra bởi {@code LayeredArchitectureTests}):

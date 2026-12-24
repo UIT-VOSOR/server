@@ -67,6 +67,13 @@ vosor:
     completed-retention: 30d
     cleanup-cron: "0 0 3 * * *"
 
+  session-cookie:
+    # Cookie phiên của Web chỉ gửi qua HTTPS; tên miền đặt theo môi trường
+    secure: true
+  auth:
+    # Xóa login_sessions đã hết hạn, chạy lúc 3 giờ 30 sáng hằng ngày
+    session-cleanup-cron: "0 30 3 * * *"
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

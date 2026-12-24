@@ -28,6 +28,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -43,6 +44,7 @@ import vosor.server.common.Cursor;
 import vosor.server.common.CursorPage;
 import vosor.server.common.CursorPageRequest;
 import vosor.server.common.ResourceNotFoundException;
+import vosor.server.common.SessionAuthenticator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -51,7 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  * API quản trị), CORS và phân vùng bảo mật.
  */
 @WebMvcTest(controllers = { ApiLayerTests.SampleController.class, ApiLayerTests.SampleAdminController.class })
-@Import({ SecurityConfig.class, WebConfig.class, ProblemDetailSecurityHandler.class })
+@Import({ SecurityConfig.class, WebConfig.class, ProblemDetailSecurityHandler.class, DefaultSessionCookies.class })
 @TestPropertySource(properties = "vosor.cors.allowed-origins=http://localhost:3000")
 @ActiveProfiles(ApiLayerTests.PROFILE)
 class ApiLayerTests {
@@ -62,8 +64,12 @@ class ApiLayerTests {
 	@Autowired
 	MockMvcTester mvc;
 
+	/** Module account cài đặt; test này dùng {@code @WithMockUser} thay cho token. */
+	@MockitoBean
+	SessionAuthenticator sessionAuthenticator;
+
 	@Nested
-	@WithMockUser
+	@WithMockUser(roles = "VOLUNTEER")
 	class ErrorFormat {
 
 		@Test
@@ -139,7 +145,7 @@ class ApiLayerTests {
 	}
 
 	@Nested
-	@WithMockUser
+	@WithMockUser(roles = "VOLUNTEER")
 	class CursorPagination {
 
 		@Test

@@ -34,7 +34,7 @@ class SchemaMigrationTests {
 
 		assertThat(tables).containsExactlyInAnyOrder(
 				// account (Portfolio_Account)
-				"admins", "accounts", "auth_tokens", "volunteer_portfolios", "sponsor_portfolios", "fields",
+				"admins", "accounts", "auth_tokens", "login_sessions", "volunteer_portfolios", "sponsor_portfolios", "fields",
 				"account_fields", "verification_requests", "verification_revocations", "warnings", "account_blocks",
 				// portfolio (Portfolio_Proposal_Package)
 				"proposals", "proposal_fields", "proposal_custom_fields", "packages", "package_items",
@@ -210,6 +210,17 @@ class SchemaMigrationTests {
 				insert into violation_reports (reporter_account_id, target_type, target_account_id, reason)
 				values (%d, 'POST', %d, 'Lý do')
 				""".formatted(insertAccount("SPONSOR"), insertAccount("VOLUNTEER")), "violation_reports_target_chk");
+	}
+
+	@Test
+	void rejectsLoginSessionWithoutExactlyOneOwner() {
+		assertViolates("insert into login_sessions (expires_at) values (now())", "login_sessions_owner_chk");
+	}
+
+	@Test
+	void rejectsLoginSessionWithTwoOwners() {
+		assertViolates("insert into login_sessions (account_id, admin_id, expires_at) values (%d, %d, now())"
+				.formatted(insertAccount("SPONSOR"), insertAdmin()), "login_sessions_owner_chk");
 	}
 
 	private void assertViolates(String sql, String constraintName) {

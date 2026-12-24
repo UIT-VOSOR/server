@@ -1,33 +1,52 @@
 package vosor.server.common.web;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 
 import vosor.server.common.ApiPaths;
+import vosor.server.common.SessionAuthenticator;
+import vosor.server.common.SessionCookies;
+import vosor.server.common.UserRole;
 
 /**
- * Khung bảo mật cho lớp API: CORS, phân vùng đường dẫn và lỗi 401/403 dạng {@code ProblemDetail}.
+ * Bảo mật lớp API: CORS, xác thực bằng token phiên ({@link SessionAuthenticationFilter}), phân vùng đường dẫn và lỗi
+ * 401/403 dạng {@code ProblemDetail}.
  *
- * <p>Cơ chế đăng nhập/token và phân quyền chi tiết thuộc issue #15 và sẽ được bổ sung vào chuỗi filter này.
+ * <p>Mặc định mọi endpoint cần một vai trò, nên tài khoản bị chặn (không có vai trò) bị từ chối. Endpoint cho Khách
+ * phải được khai báo {@code permitAll} ở đây. Vai trò cụ thể và quyền sở hữu kiểm tra ở từng module, xem
+ * {@link vosor.server.common.AuthenticatedUser}.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableMethodSecurity
+@EnableConfigurationProperties(SessionCookieProperties.class)
 class SecurityConfig {
 
+	private static final String[] ALL_ROLES = { UserRole.VOLUNTEER.name(), UserRole.SPONSOR.name(),
+			UserRole.ADMIN.name() };
+
 	@Bean
-	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler) {
+	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http, ProblemDetailSecurityHandler problemHandler,
+			SessionAuthenticator authenticator, SessionCookies cookies) {
 		http
 				.cors(Customizer.withDefaults())
-				// API không dùng session; chống CSRF cho cookie xác thực sẽ được xử lý cùng cơ chế token (#15)
+				// Không dùng CSRF token: cookie phiên là SameSite=Lax, và CorsFilter từ chối (403) mọi request có Origin
+				// ngoài vosor.cors.allowed-origins, kể cả từ tên miền con khác của brakenull.dev. Điều kiện đi kèm: GET
+				// không được thay đổi dữ liệu.
 				.csrf(csrf -> csrf.disable())
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.formLogin(form -> form.disable())
 				.httpBasic(basic -> basic.disable())
+				.logout(logout -> logout.disable())
+				.addFilterBefore(new SessionAuthenticationFilter(authenticator, cookies),
+						AnonymousAuthenticationFilter.class)
 				.exceptionHandling(exceptions -> exceptions
 						.authenticationEntryPoint(problemHandler)
 						.accessDeniedHandler(problemHandler))
@@ -37,8 +56,14 @@ class SecurityConfig {
 						// Healthcheck của Docker/nền tảng triển khai; endpoint actuator khác (metrics) chỉ cho ADMIN
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/actuator/**").hasRole("ADMIN")
+						// Đăng xuất mở cho cả phiên đã hết hạn, để trình duyệt luôn xóa được cookie HttpOnly
+						.requestMatchers(HttpMethod.POST,
+								ApiPaths.V1 + "/auth/login", ApiPaths.V1 + "/auth/logout",
+								ApiPaths.ADMIN_V1 + "/auth/login", ApiPaths.ADMIN_V1 + "/auth/logout").permitAll()
+						// Tài khoản bị chặn vẫn xem được trạng thái của mình
+						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/auth/me").authenticated()
 						.requestMatchers(ApiPaths.ADMIN_V1 + "/**").hasRole("ADMIN")
-						.anyRequest().authenticated());
+						.anyRequest().hasAnyRole(ALL_ROLES));
 		return http.build();
 	}
 
