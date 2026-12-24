@@ -67,6 +67,14 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.POST,
 								ApiPaths.V1 + "/auth/login", ApiPaths.V1 + "/auth/logout",
 								ApiPaths.ADMIN_V1 + "/auth/login", ApiPaths.ADMIN_V1 + "/auth/logout").permitAll()
+						// Đăng ký, xác thực email, quên mật khẩu (UC01, UC03)
+						.requestMatchers(HttpMethod.POST,
+								ApiPaths.V1 + "/auth/register", ApiPaths.V1 + "/auth/verify-email",
+								ApiPaths.V1 + "/auth/forgot-password", ApiPaths.V1 + "/auth/reset-password",
+								ApiPaths.V1 + "/auth/reset-password/check").permitAll()
+						// Portfolio công khai và danh mục lĩnh vực (BR15, UC06)
+						.requestMatchers(HttpMethod.GET,
+								ApiPaths.V1 + "/organizations/*", ApiPaths.V1 + "/fields").permitAll()
 						// Tài khoản bị chặn vẫn xem được trạng thái của mình
 						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/auth/me").authenticated()
 						.requestMatchers(ApiPaths.ADMIN_V1 + "/**").hasRole("ADMIN")

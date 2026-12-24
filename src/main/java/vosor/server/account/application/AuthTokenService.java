@@ -54,6 +54,12 @@ public class AuthTokenService {
 		return tokens.consume(hash(token), purpose, Instant.now());
 	}
 
+	/** Token còn dùng được hay không; token vẫn giữ nguyên hiệu lực. */
+	@Transactional(readOnly = true)
+	public boolean isUsable(String token, AuthTokenPurpose purpose) {
+		return tokens.isUsable(hash(token), purpose, Instant.now());
+	}
+
 	private static String hash(String token) {
 		try {
 			byte[] digest = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));

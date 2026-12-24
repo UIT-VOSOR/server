@@ -213,6 +213,22 @@ class SchemaMigrationTests {
 	}
 
 	@Test
+	void rejectsSecondPendingVerificationRequest() {
+		String insert = "insert into verification_requests (account_id) values (%d)".formatted(insertAccount("SPONSOR"));
+		jdbc.sql(insert).update();
+
+		assertViolates(insert, "verification_requests_one_pending_uk");
+	}
+
+	@Test
+	void rejectsDeniedVerificationRequestWithoutReason() {
+		assertViolates("""
+				insert into verification_requests (account_id, status, reviewed_by, reviewed_at)
+				values (%d, 'DENIED', %d, now())
+				""".formatted(insertAccount("SPONSOR"), insertAdmin()), "verification_requests_deny_reason_chk");
+	}
+
+	@Test
 	void rejectsLoginSessionWithoutExactlyOneOwner() {
 		assertViolates("insert into login_sessions (expires_at) values (now())", "login_sessions_owner_chk");
 	}

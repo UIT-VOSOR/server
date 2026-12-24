@@ -12,6 +12,9 @@ interface AuthTokenJpaRepository extends Repository<AuthTokenEntity, Long> {
 
 	AuthTokenEntity save(AuthTokenEntity token);
 
+	boolean existsByTokenHashAndPurposeAndUsedAtIsNullAndExpiresAtAfter(String tokenHash, AuthTokenPurpose purpose,
+			Instant now);
+
 	@Modifying
 	@Query("""
 			update AuthTokenEntity t set t.usedAt = :now

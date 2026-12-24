@@ -16,4 +16,7 @@ public interface AuthTokenRepository {
 	 */
 	Optional<Long> consume(String tokenHash, AuthTokenPurpose purpose, Instant now);
 
+	/** Token còn dùng được hay không; không đánh dấu đã dùng. */
+	boolean isUsable(String tokenHash, AuthTokenPurpose purpose, Instant now);
+
 }

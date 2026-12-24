@@ -24,6 +24,11 @@ class JpaAuthTokenRepository implements AuthTokenRepository {
 	}
 
 	@Override
+	public boolean isUsable(String tokenHash, AuthTokenPurpose purpose, Instant now) {
+		return tokens.existsByTokenHashAndPurposeAndUsedAtIsNullAndExpiresAtAfter(tokenHash, purpose, now);
+	}
+
+	@Override
 	public Optional<Long> consume(String tokenHash, AuthTokenPurpose purpose, Instant now) {
 		return tokens.markUsed(tokenHash, purpose, now) == 1 ? Optional.of(tokens.findAccountId(tokenHash))
 				: Optional.empty();

@@ -30,10 +30,15 @@ public final class AccountFixtures {
 
 	public Login unverifiedAccount(String type) {
 		String email = newEmail();
-		return new Login(jdbc.sql("""
+		long id = jdbc.sql("""
 				insert into accounts (email, password_hash, account_type)
 				values (?, ?, cast(? as account_type)) returning id
-				""").params(email, PASSWORD_HASH, type).query(Long.class).single(), email);
+				""").params(email, PASSWORD_HASH, type).query(Long.class).single();
+		jdbc.sql(type.equals("VOLUNTEER")
+				? "insert into volunteer_portfolios (account_id, org_name) values (?, 'Tổ chức mẫu')"
+				: "insert into sponsor_portfolios (account_id, company_name) values (?, 'Tổ chức mẫu')")
+				.param(id).update();
+		return new Login(id, email);
 	}
 
 	public Login admin() {
