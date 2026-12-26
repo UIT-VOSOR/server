@@ -4,10 +4,14 @@ import java.util.Optional;
 
 import vosor.server.negotiate.NegotiateParties;
 import vosor.server.negotiate.NegotiateStatus;
+import vosor.server.negotiate.application.ChatChannel.NegotiateSummary;
 
 public interface NegotiateRepository {
 
 	Optional<NegotiateStatus> findStatus(long proposalId, long sponsorPortfolioId);
+
+	/** @return rỗng nếu là kênh Standard */
+	Optional<NegotiateSummary> findByConversation(long conversationId);
 
 	boolean existsPendingWithProposal(long proposalId);
 

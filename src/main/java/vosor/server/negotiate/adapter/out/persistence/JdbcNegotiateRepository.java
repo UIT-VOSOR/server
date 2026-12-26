@@ -7,6 +7,7 @@ import org.springframework.stereotype.Component;
 
 import vosor.server.negotiate.NegotiateParties;
 import vosor.server.negotiate.NegotiateStatus;
+import vosor.server.negotiate.application.ChatChannel.NegotiateSummary;
 import vosor.server.negotiate.application.port.NegotiateRepository;
 
 @Component
@@ -23,6 +24,15 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 		return jdbc.sql("select status from negotiates where proposal_id = ? and sponsor_portfolio_id = ?")
 				.params(proposalId, sponsorPortfolioId).query(String.class).optional()
 				.map(NegotiateStatus::valueOf);
+	}
+
+	@Override
+	public Optional<NegotiateSummary> findByConversation(long conversationId) {
+		return jdbc.sql("select id, proposal_id, status from negotiates where conversation_id = ?")
+				.param(conversationId)
+				.query((rs, rowNum) -> new NegotiateSummary(rs.getLong("id"), rs.getLong("proposal_id"),
+						NegotiateStatus.valueOf(rs.getString("status"))))
+				.optional();
 	}
 
 	@Override

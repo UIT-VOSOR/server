@@ -24,6 +24,7 @@ import vosor.server.common.ResourceNotFoundException;
 import vosor.server.marketplace.RequestDirection;
 import vosor.server.marketplace.RequestSentEvent;
 import vosor.server.marketplace.RequestsMatchedEvent;
+import vosor.server.negotiate.ConversationUnreadEvent;
 import vosor.server.portfolio.ProposalPackageCatalog;
 
 /**
@@ -75,6 +76,17 @@ public class EventNotificationService {
 			create(accountId, "requests-matched:" + event.negotiateId(), NotificationType.NEGOTIATE_MATCHED, title,
 					null, new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
 		}
+	}
+
+	/** UC23-BR6, quyết định D-21. Chat trong Negotiate dẫn tới màn hình Negotiate. */
+	public void conversationUnread(ConversationUnreadEvent event) {
+		long senderId = event.senderAccountId();
+		String sender = organizations.findByAccountIds(Set.of(senderId)).get(senderId).name();
+		Long negotiateId = event.negotiateId();
+		create(event.recipientAccountId(), "conversation-unread:" + event.messageId(), NotificationType.NEW_MESSAGE,
+				title("Tin nhắn mới từ %s", sender), null,
+				negotiateId != null ? new NotificationRef(NotificationRef.Type.NEGOTIATE, negotiateId)
+						: new NotificationRef(NotificationRef.Type.CONVERSATION, event.conversationId()));
 	}
 
 	/** UC39-BR4. */

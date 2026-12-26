@@ -302,6 +302,39 @@ class RealtimeTests {
 		return client;
 	}
 
+	// --- Chat (#56) ---
+
+	@Test
+	void sentMessageReachesBothMembers() throws InterruptedException {
+		Login sender = accounts.account("SPONSOR");
+		Login recipient = accounts.account("VOLUNTEER");
+		long conversation = conversation(sender.id(), recipient.id());
+		String topic = "/topic/conversations/" + conversation;
+		String token = api.token(sender);
+		StompClient senderClient = connected(bearer(token));
+		StompClient recipientClient = connected(bearer(api.token(recipient)));
+		assertReceives(senderClient, topic);
+		assertReceives(recipientClient, topic);
+		drain(senderClient);
+		drain(recipientClient);
+
+		Map<String, Object> sent = ApiClient.read(api.call(HttpMethod.POST,
+				"/conversations/" + conversation + "/messages", token, "{\"content\": \"Xin chào\"}"), "$");
+
+		for (StompClient client : List.of(senderClient, recipientClient)) {
+			String frame = client.next();
+			assertThat(frame).startsWith("MESSAGE").contains("destination:" + topic + "\n");
+			String body = frame.substring(frame.indexOf("\n\n") + 2, frame.length() - 1);
+			assertThat(JsonPath.<Map<String, Object>>read(body, "$")).isEqualTo(sent)
+					.containsEntry("content", "Xin chào");
+		}
+	}
+
+	private static void drain(StompClient client) throws InterruptedException {
+		while (client.poll(Duration.ofMillis(200)) != null) {
+		}
+	}
+
 	// --- Đóng kết nối, giới hạn ---
 
 	@Test

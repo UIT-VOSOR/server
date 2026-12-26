@@ -4,6 +4,13 @@ package vosor.server.common;
 public interface RealtimePublisher {
 
 	/**
+	 * Gửi tới mọi kết nối đang nghe {@code /topic/{topic}/{id}}.
+	 *
+	 * @param topic tên đã khai báo ở {@link TopicAccess#topic()}
+	 */
+	void sendToTopic(String topic, long id, Object payload);
+
+	/**
 	 * Gửi thông báo tới mọi kết nối của tài khoản tổ chức đang nghe {@code /user/queue/notifications}. Không có kết nối
 	 * nào thì bỏ qua: client đồng bộ bù qua REST khi kết nối lại.
 	 */

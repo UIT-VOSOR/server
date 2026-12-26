@@ -18,6 +18,9 @@ public record NotificationRef(Type type, long id) {
 
 		NEGOTIATE,
 
+		/** Kênh chat Standard. */
+		CONVERSATION,
+
 		VERIFICATION_REQUEST
 
 	}

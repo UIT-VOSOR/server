@@ -9,6 +9,11 @@ public enum NegotiateStatus {
 
 	CANCEL,
 
-	COMPLETE
+	COMPLETE;
+
+	/** Hội thoại của Negotiate đã {@code CANCEL} hoặc {@code COMPLETE} chỉ còn đọc được (quyết định D-21). */
+	public boolean acceptsMessages() {
+		return this == PENDING || this == SIGNED;
+	}
 
 }
