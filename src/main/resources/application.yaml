@@ -39,6 +39,9 @@ spring:
       mail.smtp.timeout: 10000
       mail.smtp.writetimeout: 10000
   task:
+    execution:
+      # STOMP khai báo executor riêng nên Spring Boot sẽ không tạo executor mặc định; listener sự kiện (@Async) cần nó
+      mode: force
     scheduling:
       # Thread pool chạy @Scheduled; tăng khi có job dài chạy đồng thời
       pool:
@@ -98,6 +101,16 @@ vosor:
   rate-limit:
     # Giải phóng bộ nhớ của các IP/email không còn bị tính, mỗi 10 phút
     cleanup-cron: "0 */10 * * * *"
+  realtime:
+    # STOMP trên WebSocket (/ws). Vé kết nối dùng một lần của Web
+    ticket-ttl: 30s
+    # Toàn server; đủ thì từ chối kết nối mới. Tạm tính, cần đo lại trên VPS (ASR-02)
+    max-sessions: 1000
+    # Vượt thì đóng kết nối cũ nhất của tài khoản
+    max-sessions-per-account: 5
+    # Khách: nằm trong max-sessions; đủ thì từ chối kết nối mới
+    max-guest-sessions: 300
+    max-guest-sessions-per-ip: 20
   session-cookie:
     # Cookie phiên của Web chỉ gửi qua HTTPS; tên miền đặt theo môi trường
     secure: true

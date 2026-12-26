@@ -37,7 +37,8 @@ class NotificationController {
 	@GetMapping
 	@Operation(summary = "Danh sách thông báo", description = """
 			Mới nhất trước, gồm cả thông báo đã đọc. Mở đối tượng liên quan theo refType, refId; đối tượng có thể đã bị \
-			xóa hoặc không còn xem được. Mã lỗi: INVALID_CURSOR (400).""")
+			xóa hoặc không còn xem được. Thông báo mới được đẩy với cùng cấu trúc qua STOMP tới đích \
+			/user/queue/notifications; khi kết nối lại, client gọi API này để lấy phần bị lỡ. Mã lỗi: INVALID_CURSOR (400).""")
 	CursorPage<NotificationResponse> list(@AuthenticationPrincipal AuthenticatedUser user, CursorPageRequest page) {
 		return notifications.list(user.id(), page).map(NotificationResponse::of);
 	}

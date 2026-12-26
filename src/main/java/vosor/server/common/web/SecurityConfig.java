@@ -60,6 +60,8 @@ class SecurityConfig {
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
 						.requestMatchers("/error").permitAll()
+						// WebSocket mở cho cả Khách; xác thực ở frame CONNECT, không dùng cookie (StompAccessInterceptor)
+						.requestMatchers(HttpMethod.GET, "/ws").permitAll()
 						// Healthcheck của Docker/nền tảng triển khai; endpoint actuator khác (metrics) chỉ cho ADMIN
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/actuator/**").hasRole("ADMIN")

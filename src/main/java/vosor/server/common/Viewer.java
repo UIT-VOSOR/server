@@ -6,7 +6,7 @@ import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Người đang xem, dùng để áp quyền xem (BR05) ở mọi kênh: REST, WAMP, tìm kiếm, gợi ý, trợ lý AI, video.
+ * Người đang xem, dùng để áp quyền xem (BR05) ở mọi kênh: REST, STOMP, tìm kiếm, gợi ý, trợ lý AI, video.
  *
  * <p>Một nội dung xem được khi quyền xem của nó nằm trong {@link #visibleLevels()}, hoặc người xem là chủ nội dung:
  * <ul>
@@ -18,8 +18,8 @@ import org.jspecify.annotations.Nullable;
  * <p>Controller khai báo tham số {@code Viewer viewer}. Lọc danh sách bằng {@link VisibilityFilter}; kiểm tra một đối
  * tượng bằng {@link #canView}, không xem được thì trả 404 ({@link ResourceNotFoundException}) để không lộ đối tượng.
  *
- * <p>Đây là ảnh chụp tại thời điểm xác thực. Kết nối sống lâu (WAMP) phải xác thực lại bằng
- * {@link SessionAuthenticator} ở mỗi lần kiểm tra, không giữ lại đối tượng này.
+ * <p>Đây là ảnh chụp tại thời điểm xác thực. Kết nối sống lâu (STOMP) phải đọc lại bằng
+ * {@link SessionAuthenticator#findActive} ở mỗi lần kiểm tra, không giữ lại đối tượng này.
  *
  * <p>Các điều kiện khác (đã xóa, trạng thái phiên Present) do module sở hữu bảng tự lọc.
  */

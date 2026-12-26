@@ -6,6 +6,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.core.simple.JdbcClient.StatementSpec;
@@ -30,18 +31,26 @@ class JdbcNotificationRepository implements NotificationRepository {
 	}
 
 	@Override
-	public void createIfAbsent(NewNotification notification) {
-		jdbc.sql("""
+	public Optional<Long> createIfAbsent(NewNotification notification) {
+		return jdbc.sql("""
 				insert into notifications (account_id, event_key, type, title, content, ref_type, ref_id)
 				values (:accountId, :eventKey, cast(:type as notification_type), :title, cast(:content as text),
 				        :refType, :refId)
 				on conflict (account_id, event_key) do nothing
+				returning id
 				""")
 				.param("accountId", notification.accountId()).param("eventKey", notification.eventKey())
 				.param("type", notification.type().name()).param("title", notification.title())
 				.param("content", notification.content())
 				.param("refType", notification.ref().type().name().toLowerCase(Locale.ROOT))
-				.param("refId", notification.ref().id()).update();
+				.param("refId", notification.ref().id()).query(Long.class).optional();
+	}
+
+	@Override
+	public Optional<NotificationData> find(long notificationId) {
+		return jdbc.sql("""
+				select id, type, title, content, ref_type, ref_id, is_read, created_at from notifications where id = ?
+				""").param(notificationId).query(JdbcNotificationRepository::map).optional();
 	}
 
 	@Override

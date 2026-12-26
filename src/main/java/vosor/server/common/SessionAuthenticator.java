@@ -10,4 +10,12 @@ public interface SessionAuthenticator {
 	 */
 	Optional<AuthenticatedUser> authenticate(String token);
 
+	/**
+	 * Đọc lại người dùng của một phiên đã xác thực; dùng cho kết nối sống lâu (STOMP).
+	 *
+	 * @param sessionId {@link AuthenticatedUser#sessionId()}
+	 * @return rỗng nếu phiên hết hạn hoặc đã bị thu hồi
+	 */
+	Optional<AuthenticatedUser> findActive(long sessionId);
+
 }

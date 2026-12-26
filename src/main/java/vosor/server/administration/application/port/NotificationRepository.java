@@ -1,5 +1,7 @@
 package vosor.server.administration.application.port;
 
+import java.util.Optional;
+
 import vosor.server.administration.application.NewNotification;
 import vosor.server.administration.application.NotificationData;
 import vosor.server.common.CursorPage;
@@ -8,8 +10,10 @@ import vosor.server.common.CursorPageRequest;
 /** Thông báo gửi tới tổ chức ({@code notifications}). */
 public interface NotificationRepository {
 
-	/** Bỏ qua nếu tổ chức đã có thông báo của cùng sự kiện. */
-	void createIfAbsent(NewNotification notification);
+	/** @return id thông báo mới; rỗng nếu tổ chức đã có thông báo của cùng sự kiện */
+	Optional<Long> createIfAbsent(NewNotification notification);
+
+	Optional<NotificationData> find(long notificationId);
 
 	/** Mới nhất trước. */
 	CursorPage<NotificationData> findByAccount(long accountId, CursorPageRequest page);

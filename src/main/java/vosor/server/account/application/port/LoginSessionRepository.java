@@ -1,6 +1,7 @@
 package vosor.server.account.application.port;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import vosor.server.common.AuthenticatedUser;
@@ -18,7 +19,8 @@ public interface LoginSessionRepository {
 
 	void delete(long sessionId);
 
-	void deleteByAccount(long accountId);
+	/** @return id các phiên đã xóa */
+	List<Long> deleteByAccount(long accountId);
 
 	void deleteExpired(Instant now);
 

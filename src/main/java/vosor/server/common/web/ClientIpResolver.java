@@ -23,7 +23,7 @@ import org.springframework.util.StringUtils;
  * </ol>
  */
 @Component
-class ClientIpResolver {
+public class ClientIpResolver {
 
 	static final String FORWARDED_IP_HEADER = "X-Vosor-Client-Ip";
 
@@ -41,7 +41,7 @@ class ClientIpResolver {
 		this.properties = properties;
 	}
 
-	String resolve(HttpServletRequest request) {
+	public String resolve(HttpServletRequest request) {
 		String ip = null;
 		if (isFromWebServer(request)) {
 			ip = normalize(request.getHeader(FORWARDED_IP_HEADER));

@@ -3,6 +3,7 @@ package vosor.server.administration.application;
 import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,6 +15,7 @@ import vosor.server.account.VerificationReviewedEvent;
 import vosor.server.account.VerificationStatus;
 import vosor.server.account.WarningReason;
 import vosor.server.account.WarningRemovedEvent;
+import vosor.server.administration.NotificationCreatedEvent;
 import vosor.server.administration.ReportHandledEvent;
 import vosor.server.administration.ReportStatus;
 import vosor.server.administration.application.port.NotificationRepository;
@@ -43,12 +45,15 @@ public class EventNotificationService {
 
 	private final ReportRepository reports;
 
+	private final ApplicationEventPublisher events;
+
 	EventNotificationService(NotificationRepository notifications, OrganizationDirectory organizations,
-			ProposalPackageCatalog catalog, ReportRepository reports) {
+			ProposalPackageCatalog catalog, ReportRepository reports, ApplicationEventPublisher events) {
 		this.notifications = notifications;
 		this.organizations = organizations;
 		this.catalog = catalog;
 		this.reports = reports;
+		this.events = events;
 	}
 
 	/** UC19-BR4, UC21-BR4. */
@@ -133,7 +138,8 @@ public class EventNotificationService {
 
 	private void create(long accountId, String eventKey, NotificationType type, String title,
 			@Nullable String content, NotificationRef ref) {
-		notifications.createIfAbsent(new NewNotification(accountId, eventKey, type, title, content, ref));
+		notifications.createIfAbsent(new NewNotification(accountId, eventKey, type, title, content, ref))
+				.ifPresent(id -> events.publishEvent(new NotificationCreatedEvent(id, accountId)));
 	}
 
 	private static NotificationRef portfolio(long accountId) {

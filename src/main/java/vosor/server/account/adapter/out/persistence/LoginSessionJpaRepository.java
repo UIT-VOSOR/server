@@ -1,6 +1,7 @@
 package vosor.server.account.adapter.out.persistence;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import org.jspecify.annotations.Nullable;
@@ -27,9 +28,8 @@ interface LoginSessionJpaRepository extends Repository<LoginSessionEntity, Long>
 	@Query("delete from LoginSessionEntity s where s.id = :sessionId")
 	void deleteBySessionId(long sessionId);
 
-	@Modifying
-	@Query("delete from LoginSessionEntity s where s.accountId = :accountId")
-	void deleteByAccountId(long accountId);
+	@Query(value = "delete from login_sessions where account_id = :accountId returning id", nativeQuery = true)
+	List<Long> deleteByAccountId(long accountId);
 
 	@Modifying
 	@Query("delete from LoginSessionEntity s where s.expiresAt <= :now")

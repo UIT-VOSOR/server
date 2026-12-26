@@ -2,12 +2,15 @@ package vosor.server.account.application;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import vosor.server.account.LoginSessionsClosedEvent;
 import vosor.server.account.application.port.LoginSessionRepository;
 import vosor.server.account.application.port.SessionTokenSigner;
 import vosor.server.common.AuthenticatedUser;
@@ -25,10 +28,14 @@ public class SessionService implements SessionAuthenticator {
 
 	private final LoginThrottle throttle;
 
-	SessionService(LoginSessionRepository sessions, SessionTokenSigner signer, LoginThrottle throttle) {
+	private final ApplicationEventPublisher events;
+
+	SessionService(LoginSessionRepository sessions, SessionTokenSigner signer, LoginThrottle throttle,
+			ApplicationEventPublisher events) {
 		this.sessions = sessions;
 		this.signer = signer;
 		this.throttle = throttle;
+		this.events = events;
 	}
 
 	@Transactional
@@ -55,16 +62,26 @@ public class SessionService implements SessionAuthenticator {
 		return sessionId.isPresent() ? sessions.findActiveUser(sessionId.getAsLong(), now) : Optional.empty();
 	}
 
+	@Override
+	@Transactional(readOnly = true)
+	public Optional<AuthenticatedUser> findActive(long sessionId) {
+		return sessions.findActiveUser(sessionId, Instant.now());
+	}
+
 	/** Đăng xuất: xóa phiên hiện tại, các phiên khác của người dùng giữ nguyên. */
 	@Transactional
 	public void close(long sessionId) {
 		sessions.delete(sessionId);
+		events.publishEvent(new LoginSessionsClosedEvent(List.of(sessionId)));
 	}
 
 	/** Đăng xuất tài khoản tổ chức khỏi mọi thiết bị; dùng khi đặt lại mật khẩu (UC03-BR5). */
 	@Transactional
 	public void closeAllOfAccount(long accountId) {
-		sessions.deleteByAccount(accountId);
+		List<Long> closed = sessions.deleteByAccount(accountId);
+		if (!closed.isEmpty()) {
+			events.publishEvent(new LoginSessionsClosedEvent(closed));
+		}
 	}
 
 	/** Dọn phiên hết hạn và bộ đếm đăng nhập sai không còn hiệu lực. */

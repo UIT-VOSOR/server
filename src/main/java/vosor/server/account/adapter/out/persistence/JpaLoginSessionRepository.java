@@ -1,6 +1,7 @@
 package vosor.server.account.adapter.out.persistence;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -41,8 +42,8 @@ class JpaLoginSessionRepository implements LoginSessionRepository {
 	}
 
 	@Override
-	public void deleteByAccount(long accountId) {
-		sessions.deleteByAccountId(accountId);
+	public List<Long> deleteByAccount(long accountId) {
+		return sessions.deleteByAccountId(accountId);
 	}
 
 	@Override
