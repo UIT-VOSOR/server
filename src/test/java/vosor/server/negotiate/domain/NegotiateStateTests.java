@@ -67,6 +67,12 @@ class NegotiateStateTests {
 	}
 
 	@Test
+	void undoingSignKeepsCancelChoice() {
+		assertThat(new NegotiateState(PENDING, NegotiateDecision.SIGN, NegotiateDecision.CANCEL).withoutSign())
+				.isEqualTo(new NegotiateState(PENDING, NegotiateDecision.NONE, NegotiateDecision.CANCEL));
+	}
+
+	@Test
 	void adminIsNotAParty() {
 		NegotiateState state = new NegotiateState(PENDING, NegotiateDecision.NONE, NegotiateDecision.NONE);
 

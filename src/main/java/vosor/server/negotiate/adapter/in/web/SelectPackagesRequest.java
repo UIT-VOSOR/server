@@ -1,9 +1,11 @@
 package vosor.server.negotiate.adapter.in.web;
 
+import java.util.Set;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
 
-record CancelChoiceRequest(
+record SelectPackagesRequest(
 		@NotNull(message = ValidationMessages.REQUIRED)
-		@Schema(description = "true: chọn Hủy; false: bỏ chọn") Boolean selected) {
+		@Schema(description = "Toàn bộ Package áp dụng; để rỗng là bỏ chọn hết") Set<@NotNull Long> packageIds) {
 }

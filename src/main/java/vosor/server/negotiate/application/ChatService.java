@@ -88,7 +88,7 @@ public class ChatService {
 					"Tổ chức này đang bị chặn nên không nhận tin nhắn.");
 		}
 		Optional<NegotiateSummary> negotiate = negotiates.findByConversation(conversationId);
-		if (negotiate.isPresent() && !negotiate.get().status().acceptsMessages()) {
+		if (negotiate.isPresent() && !negotiate.get().status().isActive()) {
 			throw new BusinessException(HttpStatus.CONFLICT, "NEGOTIATE_CLOSED",
 					"Negotiate đã kết thúc nên hội thoại chỉ còn đọc được.");
 		}

@@ -8,6 +8,9 @@ final class ValidationMessages {
 	/** MSG 2; {@code {max}} do Bean Validation thay. */
 	static final String TOO_LONG = "Không được vượt quá {max} ký tự.";
 
+	/** MSG 24. */
+	static final String NOT_POSITIVE = "Phải là số lớn hơn 0.";
+
 	private ValidationMessages() {
 	}
 

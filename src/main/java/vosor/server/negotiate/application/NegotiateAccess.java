@@ -42,6 +42,16 @@ class NegotiateAccess {
 		return negotiate;
 	}
 
+	/** Khóa Negotiate tới hết giao dịch và yêu cầu còn {@code PENDING} hoặc {@code SIGNED}. */
+	Negotiate lockActive(AuthenticatedUser user, long negotiateId) {
+		Negotiate negotiate = requireParty(user, negotiateId, negotiates.lock(negotiateId));
+		if (!negotiate.state().status().isActive()) {
+			throw new BusinessException(HttpStatus.CONFLICT, "NEGOTIATE_CLOSED",
+					"Negotiate đã kết thúc nên không thay đổi được nữa.");
+		}
+		return negotiate;
+	}
+
 	static void requirePending(Negotiate negotiate) {
 		if (!negotiate.isPending()) {
 			throw new BusinessException(HttpStatus.CONFLICT, "NEGOTIATE_NOT_PENDING",

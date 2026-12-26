@@ -4,11 +4,9 @@ import java.net.URI;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -35,15 +33,15 @@ public class ContractService {
 
 	private final TransactionTemplate transactions;
 
-	private final ApplicationEventPublisher events;
+	private final NegotiateChanges changes;
 
 	ContractService(NegotiateAccess access, ContractDraftRepository contracts, FileStorage files,
-			TransactionTemplate transactions, ApplicationEventPublisher events) {
+			TransactionTemplate transactions, NegotiateChanges changes) {
 		this.access = access;
 		this.contracts = contracts;
 		this.files = files;
 		this.transactions = transactions;
-		this.events = events;
+		this.changes = changes;
 	}
 
 	public UploadTicket createUpload(AuthenticatedUser user, long negotiateId, String contentType, long size) {
@@ -60,8 +58,7 @@ public class ContractService {
 			previous = transactions.execute(status -> {
 				// Trong lúc kiểm tra file, Negotiate có thể đã rời PENDING
 				Negotiate negotiate = access.lockPending(user, negotiateId);
-				events.publishEvent(new NegotiateUpdatedEvent(UUID.randomUUID(), negotiateId, negotiate.proposalId(),
-						access.partnerAccountId(user, negotiate), NegotiateUpdatedEvent.Change.CONTRACT));
+				changes.notifyPartner(user, negotiate, NegotiateUpdatedEvent.Change.CONTRACT);
 				return contracts.replace(negotiateId, fileKey, downloadName(fileName, fileKey), user.id());
 			});
 		}

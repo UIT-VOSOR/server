@@ -19,8 +19,8 @@ public enum NegotiateStatus {
 		};
 	}
 
-	/** Hội thoại của Negotiate đã {@code CANCEL} hoặc {@code COMPLETE} chỉ còn đọc được (quyết định D-21). */
-	public boolean acceptsMessages() {
+	/** Chưa kết thúc. Sau đó hội thoại chỉ còn đọc được (quyết định D-21), nội dung Negotiate không sửa được. */
+	public boolean isActive() {
 		return this == PENDING || this == SIGNED;
 	}
 

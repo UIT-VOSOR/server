@@ -104,11 +104,13 @@ public class EventNotificationService {
 				new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
 	}
 
-	/** UC50-BR2, UC54-BR4. */
+	/** UC45-BR3, UC50-BR2, UC54-BR4, UC56-BR4. */
 	public void negotiateUpdated(NegotiateUpdatedEvent event) {
 		String template = switch (event.change()) {
 			case COMPLETION_DEADLINE -> "Sponsor đã đặt hạn hoàn tất cho Negotiate %s";
 			case CONTRACT -> "Hợp đồng bản mềm của Negotiate %s đã được cập nhật";
+			case PAYMENT_RECIPIENT -> "Volunteer đã cập nhật thông tin nhận tiền cho Negotiate %s";
+			case CHECKLIST -> "Checklist tài trợ của Negotiate %s đã được cập nhật";
 		};
 		create(event.partnerAccountId(), "negotiate-updated:" + event.changeId(), NotificationType.NEGOTIATE_UPDATE,
 				title(template, proposalName(event.proposalId())), null,

@@ -16,7 +16,13 @@ public record NegotiateUpdatedEvent(UUID changeId, long negotiateId, long propos
 		COMPLETION_DEADLINE,
 
 		/** Một bên tải lên hợp đồng bản mềm (UC54). */
-		CONTRACT
+		CONTRACT,
+
+		/** Volunteer cập nhật người đại diện nhận tiền (UC45). */
+		PAYMENT_RECIPIENT,
+
+		/** Một bên thêm, sửa hoặc xóa mục checklist (UC56). */
+		CHECKLIST
 
 	}
 

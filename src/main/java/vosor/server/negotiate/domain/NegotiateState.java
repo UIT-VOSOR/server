@@ -39,6 +39,15 @@ public record NegotiateState(NegotiateStatus status, NegotiateDecision volunteer
 		};
 	}
 
+	/** Hoàn tác lựa chọn Ký của cả hai bên, giữ nguyên lựa chọn Hủy (BR28). */
+	public NegotiateState withoutSign() {
+		return new NegotiateState(status, withoutSign(volunteerDecision), withoutSign(sponsorDecision));
+	}
+
+	private static NegotiateDecision withoutSign(NegotiateDecision decision) {
+		return decision == NegotiateDecision.SIGN ? NegotiateDecision.NONE : decision;
+	}
+
 	/** Mọi chuyển trạng thái đều qua đây. */
 	public NegotiateState moveTo(NegotiateStatus next) {
 		if (!status.canBecome(next)) {

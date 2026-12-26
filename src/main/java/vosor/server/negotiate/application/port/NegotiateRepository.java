@@ -5,6 +5,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import org.jspecify.annotations.Nullable;
 
@@ -16,7 +17,7 @@ import vosor.server.negotiate.NegotiateDecision;
 import vosor.server.negotiate.NegotiateParties;
 import vosor.server.negotiate.NegotiateStatus;
 import vosor.server.negotiate.application.ChatChannel.NegotiateSummary;
-import vosor.server.negotiate.application.ChecklistItem;
+import vosor.server.negotiate.application.PaymentRecipient;
 import vosor.server.negotiate.domain.Negotiate;
 
 public interface NegotiateRepository {
@@ -55,6 +56,9 @@ public interface NegotiateRepository {
 	void markCancelled(long negotiateId, CancelSource source);
 
 	/** Gọi sau {@link #lock}. */
+	void markSigned(long negotiateId);
+
+	/** Gọi sau {@link #lock}. */
 	void updateCompletionDeadline(long negotiateId, LocalDate deadline);
 
 	/**
@@ -66,7 +70,13 @@ public interface NegotiateRepository {
 	/** Id các Package áp dụng theo id Negotiate; Negotiate chưa chọn Package thì không có trong kết quả. */
 	Map<Long, List<Long>> findPackageIds(Collection<Long> negotiateIds);
 
-	/** Theo thứ tự hiển thị trong từng Negotiate. */
-	List<ChecklistItem> findChecklistItems(Collection<Long> negotiateIds);
+	/** Thêm Package mới chọn, xóa Package bị bỏ chọn; Package đã chọn từ trước giữ bên chọn cũ. Gọi sau {@link #lock}. */
+	void replacePackages(long negotiateId, Set<Long> packageIds, long selectedByAccountId);
+
+	/** Theo id Negotiate; Negotiate chưa có thông tin nhận tiền thì không có trong kết quả. */
+	Map<Long, PaymentRecipient> findPaymentRecipients(Collection<Long> negotiateIds);
+
+	/** Gọi sau {@link #lock}. */
+	void updatePaymentRecipient(long negotiateId, PaymentRecipient recipient);
 
 }

@@ -15,6 +15,7 @@ import vosor.server.negotiate.adapter.in.web.ChatPartnerResponse.PartnerInfo;
 import vosor.server.negotiate.application.ChecklistItem;
 import vosor.server.negotiate.application.ContractDraft;
 import vosor.server.negotiate.application.NegotiateDetails;
+import vosor.server.negotiate.application.PaymentRecipient;
 import vosor.server.portfolio.OpenStatus;
 import vosor.server.portfolio.PackageInfo;
 import vosor.server.portfolio.PackageType;
@@ -32,6 +33,8 @@ record NegotiateResponse(
 		@Schema(description = "Hợp đồng bản mềm mới nhất; null nếu chưa có") @Nullable ContractInfo contract,
 		@Schema(description = "Các Package áp dụng, theo thông tin hiện hành") List<PackageSummary> packages,
 		List<ChecklistItemInfo> checklist,
+		@Schema(description = "Người đại diện nhận tiền; null nếu Volunteer chưa điền")
+		@Nullable PaymentRecipient paymentRecipient,
 		Instant createdAt,
 		@Nullable Instant signedAt,
 		@Nullable Instant cancelledAt,
@@ -46,8 +49,8 @@ record NegotiateResponse(
 				contract != null ? new ContractInfo(contract.fileName(), contract.uploadedByAccountId(),
 						contract.uploadedAt()) : null,
 				details.packages().stream().map(PackageSummary::of).toList(),
-				details.checklist().stream().map(ChecklistItemInfo::of).toList(), details.createdAt(),
-				details.signedAt(), details.cancelledAt(), details.cancelSource(), details.completedAt());
+				details.checklist().stream().map(ChecklistItemInfo::of).toList(), details.paymentRecipient(),
+				details.createdAt(), details.signedAt(), details.cancelledAt(), details.cancelSource(), details.completedAt());
 	}
 
 	record ProposalSummary(long id, String name, OpenStatus status) {

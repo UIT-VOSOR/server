@@ -9,9 +9,12 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -27,9 +30,7 @@ import vosor.server.negotiate.NegotiateDecision;
 import vosor.server.negotiate.NegotiateParties;
 import vosor.server.negotiate.NegotiateStatus;
 import vosor.server.negotiate.application.ChatChannel.NegotiateSummary;
-import vosor.server.negotiate.application.ChecklistItem;
-import vosor.server.negotiate.application.ChecklistItem.Payment;
-import vosor.server.negotiate.application.ChecklistItem.PaymentStatus;
+import vosor.server.negotiate.application.PaymentRecipient;
 import vosor.server.negotiate.application.port.NegotiateRepository;
 import vosor.server.negotiate.domain.Negotiate;
 import vosor.server.negotiate.domain.NegotiateState;
@@ -144,6 +145,12 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 	}
 
 	@Override
+	public void markSigned(long negotiateId) {
+		jdbc.sql("update negotiates set status = 'SIGNED', signed_at = now(), updated_at = now() where id = ?")
+				.param(negotiateId).update();
+	}
+
+	@Override
 	public void updateCompletionDeadline(long negotiateId, LocalDate deadline) {
 		jdbc.sql("update negotiates set completion_deadline = ?, updated_at = now() where id = ?")
 				.params(deadline, negotiateId).update();
@@ -175,20 +182,47 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 	}
 
 	@Override
-	public List<ChecklistItem> findChecklistItems(Collection<Long> negotiateIds) {
-		if (negotiateIds.isEmpty()) {
-			return List.of();
+	public void replacePackages(long negotiateId, Set<Long> packageIds, long selectedByAccountId) {
+		Set<Long> removed = new HashSet<>(findPackageIds(List.of(negotiateId)).getOrDefault(negotiateId, List.of()));
+		removed.removeAll(packageIds);
+		if (!removed.isEmpty()) {
+			jdbc.sql("delete from negotiate_packages where negotiate_id = :id and package_id in (:packageIds)")
+					.param("id", negotiateId).param("packageIds", removed).update();
 		}
-		return jdbc.sql("""
-				select i.id, i.negotiate_id, i.type, i.description, i.amount, i.quantity, i.unit, i.is_received,
-				       i.received_at, o.status as payment_status, o.paid_at
-				from checklist_items i
-				left join lateral (
-				    select status, paid_at from payment_orders where checklist_item_id = i.id
-				    order by created_at desc, id desc limit 1) o on true
-				where i.negotiate_id in (:ids)
-				order by i.negotiate_id, i.sort_order, i.id
-				""").param("ids", negotiateIds).query(JdbcNegotiateRepository::mapChecklistItem).list();
+		// Thứ tự cố định, để hai giao dịch khóa cùng các Package không deadlock
+		for (long packageId : new TreeSet<>(packageIds)) {
+			jdbc.sql("""
+					insert into negotiate_packages (negotiate_id, package_id, selected_by) values (?, ?, ?)
+					on conflict do nothing
+					""").params(negotiateId, packageId, selectedByAccountId).update();
+		}
+	}
+
+	@Override
+	public Map<Long, PaymentRecipient> findPaymentRecipients(Collection<Long> negotiateIds) {
+		Map<Long, PaymentRecipient> recipients = new HashMap<>();
+		if (!negotiateIds.isEmpty()) {
+			jdbc.sql("""
+					select id, bank_name, bank_account_number, account_holder_name from negotiates
+					where id in (:ids) and bank_name is not null and bank_account_number is not null
+					  and account_holder_name is not null
+					""").param("ids", negotiateIds)
+					.query(rs -> {
+						recipients.put(rs.getLong("id"), new PaymentRecipient(rs.getString("bank_name"),
+								rs.getString("bank_account_number"), rs.getString("account_holder_name")));
+					});
+		}
+		return recipients;
+	}
+
+	@Override
+	public void updatePaymentRecipient(long negotiateId, PaymentRecipient recipient) {
+		jdbc.sql("""
+				update negotiates set bank_name = ?, bank_account_number = ?, account_holder_name = ?,
+				       updated_at = now()
+				where id = ?
+				""").params(recipient.bankName(), recipient.accountNumber(), recipient.accountHolderName(),
+				negotiateId).update();
 	}
 
 	private static Negotiate map(ResultSet rs, int rowNum) throws SQLException {
@@ -201,16 +235,6 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 				rs.getObject("created_at", OffsetDateTime.class).toInstant(), instant(rs, "signed_at"),
 				instant(rs, "cancelled_at"), cancelSource != null ? CancelSource.valueOf(cancelSource) : null,
 				instant(rs, "completed_at"));
-	}
-
-	private static ChecklistItem mapChecklistItem(ResultSet rs, int rowNum) throws SQLException {
-		String paymentStatus = rs.getString("payment_status");
-		return new ChecklistItem(rs.getLong("id"), rs.getLong("negotiate_id"),
-				ChecklistItem.Type.valueOf(rs.getString("type")), rs.getString("description"),
-				rs.getBigDecimal("amount"), rs.getObject("quantity", Integer.class), rs.getString("unit"),
-				rs.getBoolean("is_received"), instant(rs, "received_at"),
-				paymentStatus != null
-						? new Payment(PaymentStatus.valueOf(paymentStatus), instant(rs, "paid_at")) : null);
 	}
 
 	/** Cột {@code smallint}: -1 Hủy, 0 chưa quyết định, 1 Ký. */
@@ -231,7 +255,7 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 		};
 	}
 
-	private static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
+	static @Nullable Instant instant(ResultSet rs, String column) throws SQLException {
 		OffsetDateTime time = rs.getObject(column, OffsetDateTime.class);
 		return time != null ? time.toInstant() : null;
 	}
