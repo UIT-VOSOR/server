@@ -13,6 +13,8 @@ import vosor.server.administration.application.EventNotificationService;
 import vosor.server.marketplace.RequestSentEvent;
 import vosor.server.marketplace.RequestsMatchedEvent;
 import vosor.server.negotiate.ConversationUnreadEvent;
+import vosor.server.negotiate.NegotiateDecisionChangedEvent;
+import vosor.server.negotiate.NegotiateUpdatedEvent;
 
 /** Tạo thông báo sau khi giao dịch nghiệp vụ đã commit; lỗi thì sự kiện được phát lại (ASR-15). */
 @Component
@@ -37,6 +39,16 @@ class NotificationListener {
 	@ApplicationModuleListener
 	void on(ConversationUnreadEvent event) {
 		notifications.conversationUnread(event);
+	}
+
+	@ApplicationModuleListener
+	void on(NegotiateDecisionChangedEvent event) {
+		notifications.negotiateDecisionChanged(event);
+	}
+
+	@ApplicationModuleListener
+	void on(NegotiateUpdatedEvent event) {
+		notifications.negotiateUpdated(event);
 	}
 
 	@ApplicationModuleListener

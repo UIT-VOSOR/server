@@ -102,6 +102,12 @@ public class ProposalService implements ProposalClosing {
 
 	@Override
 	@Transactional(propagation = Propagation.MANDATORY)
+	public void lockProposal(long proposalId) {
+		proposals.lock(proposalId).orElseThrow(() -> notFound(proposalId));
+	}
+
+	@Override
+	@Transactional(propagation = Propagation.MANDATORY)
 	public void closeProposal(long proposalId) {
 		ProposalData proposal = proposals.lock(proposalId).orElseThrow(() -> notFound(proposalId));
 		if (proposal.info().isOpen()) {

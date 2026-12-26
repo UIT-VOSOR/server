@@ -67,6 +67,14 @@ public record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
 				.formatted(List.of(packageIds).stream().map(String::valueOf).collect(Collectors.joining(","))));
 	}
 
+	/** Ghép đôi thật qua Apply và Interest, trả về id Negotiate. */
+	public long negotiate(String volunteerToken, long proposal, Login sponsor, String sponsorToken) {
+		long cash = cashPackage(sponsor, "Gói vàng", 1_000_000);
+		String post = "/posts/" + post(sponsorToken, postJson("S", "PUBLIC", null, cash));
+		long apply = id(apply(volunteerToken, post, proposal), "$.requestId");
+		return id(interest(sponsorToken, "/requests/" + apply, cash), "$.negotiateId");
+	}
+
 	public static long id(MvcTestResult result, String path) {
 		return ApiClient.<Number>read(result, path).longValue();
 	}

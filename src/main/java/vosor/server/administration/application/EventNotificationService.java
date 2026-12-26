@@ -25,6 +25,9 @@ import vosor.server.marketplace.RequestDirection;
 import vosor.server.marketplace.RequestSentEvent;
 import vosor.server.marketplace.RequestsMatchedEvent;
 import vosor.server.negotiate.ConversationUnreadEvent;
+import vosor.server.negotiate.NegotiateDecision;
+import vosor.server.negotiate.NegotiateDecisionChangedEvent;
+import vosor.server.negotiate.NegotiateUpdatedEvent;
 import vosor.server.portfolio.ProposalPackageCatalog;
 
 /**
@@ -70,8 +73,7 @@ public class EventNotificationService {
 
 	/** UC19-BR5. */
 	public void requestsMatched(RequestsMatchedEvent event) {
-		String proposal = catalog.findProposals(Set.of(event.proposalId())).get(event.proposalId()).name();
-		String title = title("Ghép đôi thành công: Negotiate cho %s đã được mở", proposal);
+		String title = title("Ghép đôi thành công: Negotiate cho %s đã được mở", proposalName(event.proposalId()));
 		for (long accountId : new long[] { event.volunteerAccountId(), event.sponsorAccountId() }) {
 			create(accountId, "requests-matched:" + event.negotiateId(), NotificationType.NEGOTIATE_MATCHED, title,
 					null, new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
@@ -87,6 +89,30 @@ public class EventNotificationService {
 				title("Tin nhắn mới từ %s", sender), null,
 				negotiateId != null ? new NotificationRef(NotificationRef.Type.NEGOTIATE, negotiateId)
 						: new NotificationRef(NotificationRef.Type.CONVERSATION, event.conversationId()));
+	}
+
+	/** UC42-BR2, UC55-BR2. */
+	public void negotiateDecisionChanged(NegotiateDecisionChangedEvent event) {
+		String action = switch (event.current()) {
+			case CANCEL -> "chọn Hủy";
+			case SIGN -> "chọn Ký";
+			case NONE -> event.previous() == NegotiateDecision.SIGN ? "bỏ chọn Ký" : "bỏ chọn Hủy";
+		};
+		create(event.partnerAccountId(), "negotiate-decision-changed:" + event.changeId(),
+				NotificationType.PARTNER_DECISION,
+				title("Đối tác đã " + action + " trong Negotiate %s", proposalName(event.proposalId())), null,
+				new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+	}
+
+	/** UC50-BR2, UC54-BR4. */
+	public void negotiateUpdated(NegotiateUpdatedEvent event) {
+		String template = switch (event.change()) {
+			case COMPLETION_DEADLINE -> "Sponsor đã đặt hạn hoàn tất cho Negotiate %s";
+			case CONTRACT -> "Hợp đồng bản mềm của Negotiate %s đã được cập nhật";
+		};
+		create(event.partnerAccountId(), "negotiate-updated:" + event.changeId(), NotificationType.NEGOTIATE_UPDATE,
+				title(template, proposalName(event.proposalId())), null,
+				new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
 	}
 
 	/** UC39-BR4. */
@@ -146,6 +172,10 @@ public class EventNotificationService {
 				event.status() == ReportStatus.RESOLVED ? "Quản trị viên đã áp dụng biện pháp xử lý."
 						: "Quản trị viên đã xem xét và bỏ qua báo cáo.",
 				ref);
+	}
+
+	private String proposalName(long proposalId) {
+		return catalog.findProposals(Set.of(proposalId)).get(proposalId).name();
 	}
 
 	private void create(long accountId, String eventKey, NotificationType type, String title,

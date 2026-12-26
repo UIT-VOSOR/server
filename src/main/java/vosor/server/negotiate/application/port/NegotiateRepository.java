@@ -1,10 +1,23 @@
 package vosor.server.negotiate.application.port;
 
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+import org.jspecify.annotations.Nullable;
+
+import vosor.server.common.CursorPage;
+import vosor.server.common.CursorPageRequest;
+import vosor.server.common.UserRole;
+import vosor.server.negotiate.CancelSource;
+import vosor.server.negotiate.NegotiateDecision;
 import vosor.server.negotiate.NegotiateParties;
 import vosor.server.negotiate.NegotiateStatus;
 import vosor.server.negotiate.application.ChatChannel.NegotiateSummary;
+import vosor.server.negotiate.application.ChecklistItem;
+import vosor.server.negotiate.domain.Negotiate;
 
 public interface NegotiateRepository {
 
@@ -20,5 +33,40 @@ public interface NegotiateRepository {
 
 	/** Tạo Negotiate và cuộc hội thoại loại {@code NEGOTIATE} với hai thành viên. */
 	long create(NegotiateParties parties);
+
+	Optional<Negotiate> find(long negotiateId);
+
+	/** Khóa Negotiate tới hết giao dịch; bắt buộc trước mọi thao tác ghi (ASR-13). */
+	Optional<Negotiate> lock(long negotiateId);
+
+	/**
+	 * Mới mở trước.
+	 *
+	 * @param role {@code VOLUNTEER} hoặc {@code SPONSOR}, cho biết {@code portfolioId} thuộc bảng nào
+	 * @param status {@code null} là mọi trạng thái
+	 */
+	CursorPage<Negotiate> findByParty(UserRole role, long portfolioId, @Nullable NegotiateStatus status,
+			CursorPageRequest page);
+
+	/** Gọi sau {@link #lock}. */
+	void updateDecisions(long negotiateId, NegotiateDecision volunteer, NegotiateDecision sponsor);
+
+	/** Gọi sau {@link #lock}. */
+	void markCancelled(long negotiateId, CancelSource source);
+
+	/** Gọi sau {@link #lock}. */
+	void updateCompletionDeadline(long negotiateId, LocalDate deadline);
+
+	/**
+	 * Proposal có ít nhất một Negotiate đã ký ({@code SIGNED} hoặc {@code COMPLETE}) và không còn Negotiate nào
+	 * {@code PENDING} (BR22, quyết định D-22).
+	 */
+	boolean isProposalSettled(long proposalId);
+
+	/** Id các Package áp dụng theo id Negotiate; Negotiate chưa chọn Package thì không có trong kết quả. */
+	Map<Long, List<Long>> findPackageIds(Collection<Long> negotiateIds);
+
+	/** Theo thứ tự hiển thị trong từng Negotiate. */
+	List<ChecklistItem> findChecklistItems(Collection<Long> negotiateIds);
 
 }

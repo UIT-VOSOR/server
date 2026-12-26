@@ -34,7 +34,6 @@ import static vosor.server.account.ApiClient.assertProblem;
 import static vosor.server.account.ApiClient.read;
 import static vosor.server.marketplace.MarketplaceFixtures.id;
 import static vosor.server.marketplace.MarketplaceFixtures.ids;
-import static vosor.server.marketplace.MarketplaceFixtures.postJson;
 
 /** Chat Standard và chat trong Negotiate (UC23, BR24, #56). Phần đẩy qua STOMP kiểm tra ở {@code RealtimeTests}. */
 @AccountApiTest
@@ -330,13 +329,8 @@ class ChatTests {
 		return api.call(HttpMethod.GET, path, token, null);
 	}
 
-	/** Ghép đôi thật qua Apply và Interest. */
 	private long negotiate(String proposalName) {
-		long proposal = market.proposal(volunteer, proposalName);
-		long cash = market.cashPackage(sponsor, "Gói vàng", 1_000_000);
-		String post = "/posts/" + market.post(sponsorToken, postJson("S", "PUBLIC", null, cash));
-		long apply = id(market.apply(volunteerToken, post, proposal), "$.requestId");
-		return id(market.interest(sponsorToken, "/requests/" + apply, cash), "$.negotiateId");
+		return market.negotiate(volunteerToken, market.proposal(volunteer, proposalName), sponsor, sponsorToken);
 	}
 
 	private long conversationOf(long negotiate) {
