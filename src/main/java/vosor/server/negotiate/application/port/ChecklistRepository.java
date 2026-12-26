@@ -23,7 +23,8 @@ public interface ChecklistRepository {
 
 	void delete(long itemId);
 
-	void markReceived(long itemId);
+	/** Bỏ đánh dấu thì xóa thời điểm nhận. */
+	void updateReceived(long itemId, boolean received);
 
 	/** Khoản có đơn {@code PENDING} hoặc {@code PAID}. */
 	boolean hasActivePayment(long itemId);

@@ -81,10 +81,12 @@ class JdbcChecklistRepository implements ChecklistRepository {
 	}
 
 	@Override
-	public void markReceived(long itemId) {
+	public void updateReceived(long itemId, boolean received) {
 		jdbc.sql("""
-				update checklist_items set is_received = true, received_at = now(), updated_at = now() where id = ?
-				""").param(itemId).update();
+				update checklist_items set is_received = :received, updated_at = now(),
+				       received_at = case when :received then now() end
+				where id = :id
+				""").param("received", received).param("id", itemId).update();
 	}
 
 	@Override

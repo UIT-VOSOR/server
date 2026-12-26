@@ -150,6 +150,18 @@ class NegotiateController {
 		return NegotiateResponse.of(negotiates.get(user, negotiateId));
 	}
 
+	@PutMapping("/negotiates/{negotiateId}/checklist-items/{itemId}/received")
+	@PreAuthorize("hasRole('VOLUNTEER')")
+	@Operation(summary = "Tick hoặc bỏ tick hiện vật đã nhận (UC41)", description = """
+			Chỉ Volunteer của Negotiate đang Signed. Khoản hiện kim do hệ thống tự tick khi thanh toán thành công. Tick \
+			đủ mọi mục thì checklist bị khóa, không bỏ tick được nữa. Mã lỗi: VALIDATION_FAILED, \
+			CHECKLIST_ITEM_NOT_IN_KIND (400), NOT_FOUND (404), NEGOTIATE_NOT_SIGNED, CHECKLIST_LOCKED (409).""")
+	NegotiateResponse setChecklistItemReceived(@AuthenticationPrincipal AuthenticatedUser user,
+			@PathVariable long negotiateId, @PathVariable long itemId, @Valid @RequestBody ReceivedRequest request) {
+		checklists.setReceived(user, negotiateId, itemId, request.received());
+		return NegotiateResponse.of(negotiates.get(user, negotiateId));
+	}
+
 	@DeleteMapping("/negotiates/{negotiateId}/checklist-items/{itemId}")
 	@Operation(summary = "Xóa mục checklist (UC56)", description = """
 			Trả về Negotiate sau khi xóa; lựa chọn Ký đang có bị hoàn tác.\s""" + PENDING_RULES

@@ -41,7 +41,7 @@ import static vosor.server.account.ApiClient.read;
 import static vosor.server.marketplace.MarketplaceFixtures.id;
 import static vosor.server.marketplace.MarketplaceFixtures.ids;
 
-/** Chọn Ký, checklist, người nhận tiền, chọn Package (#80–#83). */
+/** Chọn Ký, checklist, người nhận tiền, chọn Package (#80–#83), tick hiện vật (#65). */
 @AccountApiTest
 class NegotiateTermsTests {
 
@@ -357,6 +357,77 @@ class NegotiateTermsTests {
 
 			assertProblem(update(volunteerToken, item, CASH), HttpStatus.NOT_FOUND, "NOT_FOUND");
 			assertProblem(remove(volunteerToken, item), HttpStatus.NOT_FOUND, "NOT_FOUND");
+		}
+
+	}
+
+	@Nested
+	class Receiving {
+
+		@Test
+		void tickingEveryItemLocksChecklistAndPublishesOnce() {
+			long first = insertItem("IN_KIND", false);
+			long last = insertItem("IN_KIND", false);
+			markSigned();
+
+			assertReceived(tick(first, true), first, true);
+			assertReceived(tick(first, false), first, false);
+			tick(first, true);
+			assertThat(events.stream(ChecklistCompletedEvent.class)).isEmpty();
+
+			assertThat(ApiClient.<String>read(tick(last, true), "$.status")).isEqualTo("SIGNED");
+			assertThat(tick(last, true)).hasStatusOk();
+			assertThat(events.stream(ChecklistCompletedEvent.class))
+					.containsExactly(new ChecklistCompletedEvent(negotiate, proposal));
+			assertProblem(tick(first, false), HttpStatus.CONFLICT, "CHECKLIST_LOCKED");
+			assertProblem(add(sponsorToken, GOODS), HttpStatus.CONFLICT, "CHECKLIST_LOCKED");
+		}
+
+		private void assertReceived(MvcTestResult result, long item, boolean received) {
+			assertThat(ApiClient.<List<Map<String, Object>>>read(result, "$.checklist[?(@.id == " + item + ")]"))
+					.singleElement().satisfies(found -> {
+						assertThat(found).containsEntry("received", received);
+						assertThat(found.get("receivedAt") != null).isEqualTo(received);
+					});
+		}
+
+		@Test
+		void onlyVolunteerTicksGoodsOfSignedNegotiate() {
+			long goods = insertItem("IN_KIND", false);
+			long cash = insertItem("CASH", false);
+			assertProblem(tick(goods, true), HttpStatus.CONFLICT, "NEGOTIATE_NOT_SIGNED");
+			markSigned();
+
+			String path = "/checklist-items/" + goods + "/received";
+			assertProblem(put(sponsorToken, path, "{\"received\": true}"), HttpStatus.FORBIDDEN, "FORBIDDEN");
+			assertProblem(put(api.token(accounts.account("VOLUNTEER")), path, "{\"received\": true}"),
+					HttpStatus.NOT_FOUND, "NOT_FOUND");
+			assertProblem(put(volunteerToken, path, "{}"), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+			assertProblem(tick(987_654_321L, true), HttpStatus.NOT_FOUND, "NOT_FOUND");
+			assertProblem(tick(cash, true), HttpStatus.BAD_REQUEST, "CHECKLIST_ITEM_NOT_IN_KIND");
+			jdbc.sql("update checklist_items set is_received = true where id = ?").param(cash).update();
+			assertProblem(tick(cash, false), HttpStatus.BAD_REQUEST, "CHECKLIST_ITEM_NOT_IN_KIND");
+			accounts.setStatus(volunteer.id(), "BLOCKED");
+			assertProblem(tick(goods, true), HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED");
+		}
+
+		/** Hai mục cuối được tick cùng lúc: đúng một sự kiện mở Post-report. */
+		@RepeatedTest(3)
+		void lastTwoTickedTogetherPublishOnce() throws Exception {
+			long first = insertItem("IN_KIND", false);
+			long second = insertItem("IN_KIND", false);
+			markSigned();
+
+			List<MvcTestResult> results = runTogether(List.of(() -> tick(first, true), () -> tick(second, true)));
+			assertThat(results).allSatisfy(result -> assertThat(result).hasStatusOk());
+
+			assertProblem(tick(first, false), HttpStatus.CONFLICT, "CHECKLIST_LOCKED");
+			assertThat(events.stream(ChecklistCompletedEvent.class)).hasSize(1);
+		}
+
+		private MvcTestResult tick(long item, boolean received) {
+			return put(volunteerToken, "/checklist-items/" + item + "/received",
+					"{\"received\": %s}".formatted(received));
 		}
 
 	}

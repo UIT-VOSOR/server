@@ -25,7 +25,6 @@ import vosor.server.common.PaymentGateway.Payment;
 import vosor.server.common.PaymentGatewayException;
 import vosor.server.common.ResourceNotFoundException;
 import vosor.server.common.UserRole;
-import vosor.server.negotiate.ChecklistCompletedEvent;
 import vosor.server.negotiate.PaymentReceivedEvent;
 import vosor.server.negotiate.application.ChecklistItem.PaymentStatus;
 import vosor.server.negotiate.application.port.ChecklistRepository;
@@ -65,6 +64,8 @@ public class PaymentService {
 
 	private final ChecklistRepository checklists;
 
+	private final ChecklistReceipts receipts;
+
 	private final PaymentOrderRepository orders;
 
 	private final PaymentGateway gateway;
@@ -74,11 +75,12 @@ public class PaymentService {
 	private final ApplicationEventPublisher events;
 
 	PaymentService(NegotiateAccess access, NegotiateRepository negotiates, ChecklistRepository checklists,
-			PaymentOrderRepository orders, PaymentGateway gateway, TransactionTemplate transactions,
-			ApplicationEventPublisher events) {
+			ChecklistReceipts receipts, PaymentOrderRepository orders, PaymentGateway gateway,
+			TransactionTemplate transactions, ApplicationEventPublisher events) {
 		this.access = access;
 		this.negotiates = negotiates;
 		this.checklists = checklists;
+		this.receipts = receipts;
 		this.orders = orders;
 		this.gateway = gateway;
 		this.transactions = transactions;
@@ -239,7 +241,8 @@ public class PaymentService {
 				return;
 			}
 			orders.markPaid(order.id(), payment.transactionId());
-			boolean duplicate = !receive(negotiate, current.checklistItemId());
+			Long itemId = current.checklistItemId();
+			boolean duplicate = itemId == null || !receipts.receive(negotiate, itemId);
 			events.publishEvent(new PaymentReceivedEvent(order.id(), negotiate.id(), negotiate.proposalId(),
 					access.partners(UserRole.SPONSOR, List.of(negotiate)).get(negotiate.volunteerPortfolioId())
 							.accountId(),
@@ -247,20 +250,6 @@ public class PaymentService {
 							.accountId(),
 					duplicate));
 		});
-		return true;
-	}
-
-	/** @return {@code false} nếu khoản đã được nhận từ trước */
-	private boolean receive(Negotiate negotiate, Long itemId) {
-		List<ChecklistItem> waiting = checklists.findByNegotiates(List.of(negotiate.id())).stream()
-				.filter(item -> !item.received()).toList();
-		if (waiting.stream().noneMatch(item -> itemId != null && item.id() == itemId)) {
-			return false;
-		}
-		checklists.markReceived(itemId);
-		if (waiting.size() == 1) {
-			events.publishEvent(new ChecklistCompletedEvent(negotiate.id(), negotiate.proposalId()));
-		}
 		return true;
 	}
 
