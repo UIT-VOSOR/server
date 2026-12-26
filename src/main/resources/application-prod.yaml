@@ -46,6 +46,14 @@ vosor:
     behind-cloudflare: true
     # Khóa dùng chung với Web, để Server Component chuyển tiếp IP người dùng
     web-proxy-secret: ${WEB_PROXY_SECRET}
+  payment:
+    # ZaloPay Sandbox, không dùng tiền thật (C-INT-01)
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID}
+      key1: ${ZALOPAY_KEY1}
+      key2: ${ZALOPAY_KEY2}
+      # https://api-vosor.brakenull.dev/api/v1/payments/zalopay/callback
+      callback-url: ${ZALOPAY_CALLBACK_URL}
   storage:
     # Bucket riêng tư trên Cloudflare R2 (C-TEC-11)
     r2:

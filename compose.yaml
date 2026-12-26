@@ -41,6 +41,10 @@ services:
       R2_BUCKET:
       R2_ACCESS_KEY_ID:
       R2_SECRET_ACCESS_KEY:
+      ZALOPAY_APP_ID:
+      ZALOPAY_KEY1:
+      ZALOPAY_KEY2:
+      ZALOPAY_CALLBACK_URL:
       MAIL_DELIVERY:
       MAIL_HOST:
       MAIL_PORT:

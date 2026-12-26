@@ -15,6 +15,7 @@ import vosor.server.marketplace.RequestsMatchedEvent;
 import vosor.server.negotiate.ConversationUnreadEvent;
 import vosor.server.negotiate.NegotiateDecisionChangedEvent;
 import vosor.server.negotiate.NegotiateUpdatedEvent;
+import vosor.server.negotiate.PaymentReceivedEvent;
 
 /** Tạo thông báo sau khi giao dịch nghiệp vụ đã commit; lỗi thì sự kiện được phát lại (ASR-15). */
 @Component
@@ -49,6 +50,11 @@ class NotificationListener {
 	@ApplicationModuleListener
 	void on(NegotiateUpdatedEvent event) {
 		notifications.negotiateUpdated(event);
+	}
+
+	@ApplicationModuleListener
+	void on(PaymentReceivedEvent event) {
+		notifications.paymentReceived(event);
 	}
 
 	@ApplicationModuleListener

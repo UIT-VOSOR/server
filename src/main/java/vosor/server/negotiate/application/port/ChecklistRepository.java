@@ -23,6 +23,8 @@ public interface ChecklistRepository {
 
 	void delete(long itemId);
 
+	void markReceived(long itemId);
+
 	/** Khoản có đơn {@code PENDING} hoặc {@code PAID}. */
 	boolean hasActivePayment(long itemId);
 

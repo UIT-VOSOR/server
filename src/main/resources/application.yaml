@@ -111,6 +111,9 @@ vosor:
     # Khách: nằm trong max-sessions; đủ thì từ chối kết nối mới
     max-guest-sessions: 300
     max-guest-sessions-per-ip: 20
+  payment:
+    # Truy vấn ZaloPay các đơn đã hết hạn (15 phút) mà chưa có callback, chạy mỗi phút
+    reconcile-cron: "0 * * * * *"
   session-cookie:
     # Cookie phiên của Web chỉ gửi qua HTTPS; tên miền đặt theo môi trường
     secure: true

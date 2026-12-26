@@ -28,6 +28,7 @@ import vosor.server.negotiate.ConversationUnreadEvent;
 import vosor.server.negotiate.NegotiateDecision;
 import vosor.server.negotiate.NegotiateDecisionChangedEvent;
 import vosor.server.negotiate.NegotiateUpdatedEvent;
+import vosor.server.negotiate.PaymentReceivedEvent;
 import vosor.server.portfolio.ProposalPackageCatalog;
 
 /**
@@ -115,6 +116,16 @@ public class EventNotificationService {
 		create(event.partnerAccountId(), "negotiate-updated:" + event.changeId(), NotificationType.NEGOTIATE_UPDATE,
 				title(template, proposalName(event.proposalId())), null,
 				new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+	}
+
+	/** UC30-BR5: báo cho cả hai bên. */
+	public void paymentReceived(PaymentReceivedEvent event) {
+		String title = title(event.duplicate() ? "Một khoản hiện kim của Negotiate %s đã bị thanh toán hai lần"
+				: "Một khoản hiện kim của Negotiate %s đã được thanh toán", proposalName(event.proposalId()));
+		for (long accountId : new long[] { event.volunteerAccountId(), event.sponsorAccountId() }) {
+			create(accountId, "payment-received:" + event.paymentOrderId(), NotificationType.NEGOTIATE_UPDATE, title,
+					null, new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+		}
 	}
 
 	/** UC39-BR4. */

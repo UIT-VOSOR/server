@@ -30,6 +30,14 @@ vosor:
   auth:
     # Khóa chỉ dùng cho dev/test, không phải secret; prod bắt buộc đặt AUTH_TOKEN_SECRET
     token-secret: ${AUTH_TOKEN_SECRET:dev-only-token-secret-khong-dung-cho-prod}
+  payment:
+    # Có thể bỏ trống: ứng dụng vẫn chạy, chỉ chức năng thanh toán báo lỗi
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID:}
+      key1: ${ZALOPAY_KEY1:}
+      key2: ${ZALOPAY_KEY2:}
+      # Bỏ trống: không nhận callback, đơn chỉ được cập nhật khi truy vấn lúc hết hạn
+      callback-url: ${ZALOPAY_CALLBACK_URL:}
   storage:
     # Có thể bỏ trống: ứng dụng vẫn chạy, chỉ chức năng tải file báo lỗi
     r2:

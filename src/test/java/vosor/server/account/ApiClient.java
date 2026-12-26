@@ -3,6 +3,7 @@ package vosor.server.account;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -45,6 +46,11 @@ public final class ApiClient {
 			request = request.contentType(MediaType.APPLICATION_JSON).content(json);
 		}
 		return request.exchange();
+	}
+
+	/** Như trình duyệt: gửi token phiên trong cookie thay vì header. */
+	public MvcTestResult callFromBrowser(HttpMethod method, String path, String token) {
+		return mvc.method(method).uri(ApiPaths.V1 + path).cookie(new Cookie("vosor_session", token)).exchange();
 	}
 
 	public MvcTestResult post(String path, String json) {

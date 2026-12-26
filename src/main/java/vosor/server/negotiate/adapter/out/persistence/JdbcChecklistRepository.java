@@ -81,6 +81,13 @@ class JdbcChecklistRepository implements ChecklistRepository {
 	}
 
 	@Override
+	public void markReceived(long itemId) {
+		jdbc.sql("""
+				update checklist_items set is_received = true, received_at = now(), updated_at = now() where id = ?
+				""").param(itemId).update();
+	}
+
+	@Override
 	public boolean hasActivePayment(long itemId) {
 		return jdbc.sql("""
 				select exists (select 1 from payment_orders

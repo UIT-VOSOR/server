@@ -15,6 +15,7 @@ import vosor.server.common.AuthenticatedUser;
 import vosor.server.common.BusinessException;
 import vosor.server.common.ResourceNotFoundException;
 import vosor.server.common.UserRole;
+import vosor.server.negotiate.NegotiateStatus;
 import vosor.server.negotiate.application.port.NegotiateRepository;
 import vosor.server.negotiate.domain.Negotiate;
 
@@ -48,6 +49,16 @@ class NegotiateAccess {
 		if (!negotiate.state().status().isActive()) {
 			throw new BusinessException(HttpStatus.CONFLICT, "NEGOTIATE_CLOSED",
 					"Negotiate đã kết thúc nên không thay đổi được nữa.");
+		}
+		return negotiate;
+	}
+
+	/** Khóa Negotiate tới hết giao dịch và yêu cầu đang {@code SIGNED}. */
+	Negotiate lockSigned(AuthenticatedUser user, long negotiateId) {
+		Negotiate negotiate = requireParty(user, negotiateId, negotiates.lock(negotiateId));
+		if (negotiate.state().status() != NegotiateStatus.SIGNED) {
+			throw new BusinessException(HttpStatus.CONFLICT, "NEGOTIATE_NOT_SIGNED",
+					"Chỉ thực hiện được khi Negotiate đang Signed.");
 		}
 		return negotiate;
 	}
