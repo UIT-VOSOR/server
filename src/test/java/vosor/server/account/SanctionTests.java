@@ -76,7 +76,8 @@ class SanctionTests {
 		assertThat(api.call(HttpMethod.POST, "/me/verification-requests", sponsorToken, "{}"))
 				.hasStatus(HttpStatus.CREATED);
 		assertThat(events.stream(AccountWarnedEvent.class)).containsExactly(
-				new AccountWarnedEvent(id(result, "$.warnings[0].id"), sponsor.id(), WarningReason.MANUAL, null));
+				new AccountWarnedEvent(id(result, "$.warnings[0].id"), sponsor.id(), WarningReason.MANUAL, null,
+						"Nội dung sai sự thật"));
 	}
 
 	@Test
@@ -146,7 +147,7 @@ class SanctionTests {
 				HttpStatus.FORBIDDEN, "ACCOUNT_BLOCKED");
 		assertThat(api.call(HttpMethod.GET, "/auth/me", sponsorToken, null)).hasStatusOk();
 		assertThat(events.stream(AccountBlockedEvent.class))
-				.containsExactly(new AccountBlockedEvent(id(result, "$.blocks[0].id"), sponsor.id()));
+				.containsExactly(new AccountBlockedEvent(id(result, "$.blocks[0].id"), sponsor.id(), "Lừa đảo"));
 	}
 
 	@Test
@@ -196,7 +197,8 @@ class SanctionTests {
 				select count(*) from verification_revocations where account_id = ? and admin_id = ? and warning_id = ?
 				""").params(sponsor.id(), admin.id(), warningId).query(Long.class).single()).isOne();
 		assertThat(events.stream(AccountWarnedEvent.class)).containsExactly(
-				new AccountWarnedEvent(warningId, sponsor.id(), WarningReason.VERIFICATION_REVOKED, null));
+				new AccountWarnedEvent(warningId, sponsor.id(), WarningReason.VERIFICATION_REVOKED, null,
+						"Nội dung sai sự thật"));
 		assertThat(api.call(HttpMethod.POST, "/me/verification-requests", sponsorToken, "{}"))
 				.hasStatus(HttpStatus.CREATED);
 	}

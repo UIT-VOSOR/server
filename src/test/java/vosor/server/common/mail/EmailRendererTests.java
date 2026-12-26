@@ -6,9 +6,10 @@ import org.junit.jupiter.api.Test;
 
 import vosor.server.common.EmailMessage;
 import vosor.server.common.EmailMessage.EmailVerification;
-import vosor.server.common.EmailMessage.NegotiateOutcome;
-import vosor.server.common.EmailMessage.PartnerBlocked;
+import vosor.server.common.EmailMessage.MatchSucceeded;
 import vosor.server.common.EmailMessage.PasswordReset;
+import vosor.server.common.EmailMessage.VerificationAccepted;
+import vosor.server.common.EmailMessage.VerificationDenied;
 import vosor.server.common.mail.MailProperties.Delivery;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -49,16 +50,42 @@ class EmailRendererTests {
 		assertThat(email.text()).contains("https://web.test/reset-password?token=a%20b%26c", "30 phút");
 	}
 
-	/** Tên tổ chức, tên Proposal và lý do do người dùng nhập nên phải được escape trong HTML. */
 	@Test
-	void partnerBlockedEscapesUserContent() {
-		RenderedEmail email = renderer.render(new PartnerBlocked("a@example.com", "CLB Áo Xanh",
-				"<a href=\"https://evil.test\">Công ty</a>", "Mùa hè & biển", "Lừa đảo", NegotiateOutcome.COMPLETE));
+	void matchFollowsSrs() {
+		RenderedEmail email = renderer.render(
+				new MatchSucceeded("a@example.com", "CLB Áo Xanh", "Công ty Mặt Trời", "Mùa hè xanh"));
 
-		assertThat(email.subject()).isEqualTo("[VOSOR] Đối tác trong Negotiate của bạn đã bị chặn");
-		assertThat(email.text()).contains("Xin chào CLB Áo Xanh, tổ chức", "Lý do: Lừa đảo.",
-				"Negotiate đã được chuyển sang Complete.");
-		assertThat(email.html()).contains("&lt;a href=&quot;https://evil.test&quot;&gt;", "Mùa hè &amp; biển")
+		assertThat(email.subject()).isEqualTo("[VOSOR] Ghép đôi thành công: Negotiate cho Mùa hè xanh đã được mở");
+		assertThat(email.text()).isEqualTo("""
+				Xin chào CLB Áo Xanh, bạn đã ghép đôi thành công với Công ty Mặt Trời cho Proposal Mùa hè xanh.
+
+				Vui lòng đăng nhập VOSOR để bắt đầu Negotiate.
+
+				Trân trọng,
+				Đội ngũ VOSOR
+				""");
+	}
+
+	@Test
+	void verificationResultFollowsSrs() {
+		RenderedEmail accepted = renderer.render(new VerificationAccepted("a@example.com", "CLB Áo Xanh"));
+		assertThat(accepted.subject()).isEqualTo("[VOSOR] Yêu cầu xác minh của bạn đã được chấp nhận");
+		assertThat(accepted.text()).contains("Xin chào CLB Áo Xanh,", "Portfolio của bạn đã được gắn tick xanh.");
+
+		RenderedEmail denied = renderer
+				.render(new VerificationDenied("a@example.com", "CLB Áo Xanh", "Thiếu giấy tờ"));
+		assertThat(denied.subject()).isEqualTo("[VOSOR] Yêu cầu xác minh của bạn đã bị từ chối");
+		assertThat(denied.text()).contains("đã bị từ chối.", "Lý do: Thiếu giấy tờ.");
+	}
+
+	/** Tên tổ chức, tên Proposal do người dùng nhập: escape trong HTML, không xuống dòng trong tiêu đề. */
+	@Test
+	void userContentIsEscaped() {
+		RenderedEmail email = renderer.render(new MatchSucceeded("a@example.com", "CLB Áo Xanh",
+				"<a href=\"https://evil.test\">Công ty</a>", "Mùa hè &\r\nBcc: b@example.com"));
+
+		assertThat(email.subject()).doesNotContain("\r", "\n");
+		assertThat(email.html()).contains("&lt;a href=&quot;https://evil.test&quot;&gt;", "Mùa hè &amp;")
 				.doesNotContain("<a ");
 	}
 

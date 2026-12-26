@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import vosor.server.account.Organization;
 import vosor.server.account.OrganizationDirectory;
+import vosor.server.account.application.port.AccountRepository;
+import vosor.server.account.application.port.AccountRepository.AccountEmail;
 import vosor.server.account.application.port.OrganizationRepository;
 import vosor.server.account.application.port.OrganizationRepository.OrganizationData;
 import vosor.server.common.FileStorage;
@@ -23,10 +25,13 @@ class OrganizationDirectoryService implements OrganizationDirectory {
 
 	private final OrganizationRepository organizations;
 
+	private final AccountRepository accounts;
+
 	private final FileStorage files;
 
-	OrganizationDirectoryService(OrganizationRepository organizations, FileStorage files) {
+	OrganizationDirectoryService(OrganizationRepository organizations, AccountRepository accounts, FileStorage files) {
 		this.organizations = organizations;
+		this.accounts = accounts;
 		this.files = files;
 	}
 
@@ -48,6 +53,11 @@ class OrganizationDirectoryService implements OrganizationDirectory {
 	@Override
 	public Optional<Organization> findPublic(long accountId) {
 		return organizations.findPublic(accountId).map(this::toOrganization);
+	}
+
+	@Override
+	public Optional<String> findLoginEmail(long accountId) {
+		return accounts.findEmail(accountId).map(AccountEmail::address);
 	}
 
 	@Override

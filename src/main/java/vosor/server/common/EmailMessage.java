@@ -35,27 +35,38 @@ public sealed interface EmailMessage {
 	}
 
 	/**
-	 * Báo cho đối tác của Negotiate khi một tổ chức bị chặn (UC37-BR6, BR03).
+	 * Ghép đôi thành công, gửi riêng cho từng bên (UC19-BR6, BR39).
 	 *
-	 * @param partnerName tên người nhận
-	 * @param blockedName tên tổ chức bị chặn
-	 * @param proposalName tên Proposal của Negotiate
-	 * @param reason lý do chặn
+	 * @param recipientName tên tổ chức nhận email
+	 * @param partnerName tên đối tác
 	 */
-	record PartnerBlocked(String to, String partnerName, String blockedName, String proposalName, String reason,
-			NegotiateOutcome outcome) implements EmailMessage {
+	record MatchSucceeded(String to, String recipientName, String partnerName, String proposalName)
+			implements EmailMessage {
 
 		@Override
 		public String toString() {
-			return "PartnerBlocked";
+			return "MatchSucceeded";
 		}
 
 	}
 
-	/** Trạng thái Negotiate chuyển sang khi một bên bị chặn. */
-	enum NegotiateOutcome {
+	/** Yêu cầu xác minh được chấp nhận (UC39-BR5, BR39). */
+	record VerificationAccepted(String to, String organizationName) implements EmailMessage {
 
-		CANCEL, COMPLETE
+		@Override
+		public String toString() {
+			return "VerificationAccepted";
+		}
+
+	}
+
+	/** Yêu cầu xác minh bị từ chối (UC39-BR5, BR39). */
+	record VerificationDenied(String to, String organizationName, String reason) implements EmailMessage {
+
+		@Override
+		public String toString() {
+			return "VerificationDenied";
+		}
 
 	}
 

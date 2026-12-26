@@ -14,9 +14,9 @@ import vosor.server.account.ApiClient;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Tạo Proposal, Package bằng SQL và bài đăng bằng API. */
-record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
+public record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
 
-	long proposal(Login volunteer, String name) {
+	public long proposal(Login volunteer, String name) {
 		return jdbc.sql("""
 				insert into proposals (volunteer_portfolio_id, name, description, participant_count, scale_level,
 				                       start_date, required_budget)
@@ -25,14 +25,14 @@ record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
 				""").params(name, volunteer.id()).query(Long.class).single();
 	}
 
-	long cashPackage(Login sponsor, String name, long amount) {
+	public long cashPackage(Login sponsor, String name, long amount) {
 		return jdbc.sql("""
 				insert into packages (sponsor_portfolio_id, name, type, cash_amount)
 				select id, ?, 'CASH', ? from sponsor_portfolios where account_id = ? returning id
 				""").params(name, amount, sponsor.id()).query(Long.class).single();
 	}
 
-	long goodsPackage(Login sponsor, String name) {
+	public long goodsPackage(Login sponsor, String name) {
 		long id = jdbc.sql("""
 				insert into packages (sponsor_portfolio_id, name, type)
 				select id, ?, 'IN_KIND' from sponsor_portfolios where account_id = ? returning id
@@ -42,36 +42,36 @@ record MarketplaceFixtures(JdbcClient jdbc, ApiClient api) {
 		return id;
 	}
 
-	void setStatus(String table, long id, String status) {
+	public void setStatus(String table, long id, String status) {
 		jdbc.sql("update " + table + " set status = cast(? as open_status) where id = ?").params(status, id).update();
 	}
 
-	static String postJson(String caption, String visibility, Long proposalId, Long... packageIds) {
+	public static String postJson(String caption, String visibility, Long proposalId, Long... packageIds) {
 		return """
 				{"caption": "%s", "visibility": "%s", "proposalId": %s, "packageIds": %s}"""
 				.formatted(caption, visibility, proposalId, List.of(packageIds));
 	}
 
-	long post(String token, String json) {
+	public long post(String token, String json) {
 		MvcTestResult result = api.call(HttpMethod.POST, "/posts", token, json);
 		assertThat(result).hasStatus(HttpStatus.CREATED);
 		return id(result, "$.id");
 	}
 
-	MvcTestResult apply(String token, String target, long proposalId) {
+	public MvcTestResult apply(String token, String target, long proposalId) {
 		return api.call(HttpMethod.POST, target + "/apply", token, "{\"proposalId\": %d}".formatted(proposalId));
 	}
 
-	MvcTestResult interest(String token, String target, Long... packageIds) {
+	public MvcTestResult interest(String token, String target, Long... packageIds) {
 		return api.call(HttpMethod.POST, target + "/interest", token, "{\"packageIds\": [%s]}"
 				.formatted(List.of(packageIds).stream().map(String::valueOf).collect(Collectors.joining(","))));
 	}
 
-	static long id(MvcTestResult result, String path) {
+	public static long id(MvcTestResult result, String path) {
 		return ApiClient.<Number>read(result, path).longValue();
 	}
 
-	static List<Long> ids(MvcTestResult result, String path) {
+	public static List<Long> ids(MvcTestResult result, String path) {
 		return ApiClient.<List<Number>>read(result, path).stream().map(Number::longValue).toList();
 	}
 

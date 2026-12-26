@@ -9,11 +9,12 @@ import org.springframework.web.util.UriComponentsBuilder;
 
 import vosor.server.common.EmailMessage;
 import vosor.server.common.EmailMessage.EmailVerification;
-import vosor.server.common.EmailMessage.NegotiateOutcome;
-import vosor.server.common.EmailMessage.PartnerBlocked;
+import vosor.server.common.EmailMessage.MatchSucceeded;
 import vosor.server.common.EmailMessage.PasswordReset;
+import vosor.server.common.EmailMessage.VerificationAccepted;
+import vosor.server.common.EmailMessage.VerificationDenied;
 
-/** Dựng tiêu đề và nội dung tiếng Việt theo SRS (UC01-BR3, UC03-BR2, UC37-BR6). */
+/** Dựng tiêu đề và nội dung tiếng Việt theo SRS (UC01-BR3, UC03-BR2, UC19-BR6, UC39-BR5). */
 class EmailRenderer {
 
 	/** Trang của Web nhận token trong link. */
@@ -43,12 +44,19 @@ class EmailRenderer {
 					new Link("Đặt lại mật khẩu", link(RESET_PASSWORD_PATH, email.token())),
 					List.of("Link có hiệu lực trong 30 phút và chỉ dùng được một lần.",
 							"Nếu bạn không yêu cầu, vui lòng bỏ qua email này."));
-			case PartnerBlocked email -> render("[VOSOR] Đối tác trong Negotiate của bạn đã bị chặn",
-					List.of("Xin chào %s, tổ chức %s trong Negotiate %s đã bị chặn trên VOSOR."
-							.formatted(email.partnerName(), email.blockedName(), email.proposalName()),
-							"Lý do: %s.".formatted(email.reason()),
-							"Negotiate đã được chuyển sang %s."
-									.formatted(email.outcome() == NegotiateOutcome.CANCEL ? "Cancel" : "Complete")),
+			case MatchSucceeded email -> render(
+					"[VOSOR] Ghép đôi thành công: Negotiate cho %s đã được mở".formatted(email.proposalName()),
+					List.of("Xin chào %s, bạn đã ghép đôi thành công với %s cho Proposal %s."
+							.formatted(email.recipientName(), email.partnerName(), email.proposalName()),
+							"Vui lòng đăng nhập VOSOR để bắt đầu Negotiate."),
+					null, List.of());
+			case VerificationAccepted email -> render("[VOSOR] Yêu cầu xác minh của bạn đã được chấp nhận",
+					List.of("Xin chào %s, yêu cầu xác minh của bạn trên VOSOR đã được chấp nhận."
+							.formatted(email.organizationName()), "Portfolio của bạn đã được gắn tick xanh."),
+					null, List.of());
+			case VerificationDenied email -> render("[VOSOR] Yêu cầu xác minh của bạn đã bị từ chối",
+					List.of("Xin chào %s, yêu cầu xác minh của bạn trên VOSOR đã bị từ chối."
+							.formatted(email.organizationName()), "Lý do: %s.".formatted(email.reason())),
 					null, List.of());
 		};
 	}
@@ -58,8 +66,9 @@ class EmailRenderer {
 				.encode().buildAndExpand(token).toUriString();
 	}
 
-	private static RenderedEmail render(String subject, List<String> before, @Nullable Link link,
-			List<String> after) {
+	private static RenderedEmail render(String title, List<String> before, @Nullable Link link, List<String> after) {
+		// Tiêu đề có thể chứa tên do người dùng nhập, header không được có ký tự xuống dòng
+		String subject = title.replaceAll("\\s+", " ");
 		List<String> text = new ArrayList<>(before);
 		List<String> html = new ArrayList<>(before.stream().map(EmailRenderer::paragraph).toList());
 		if (link != null) {

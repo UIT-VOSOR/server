@@ -1,0 +1,152 @@
+package vosor.server.administration.application;
+
+import java.util.Set;
+
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import vosor.server.account.AccountBlockedEvent;
+import vosor.server.account.AccountUnblockedEvent;
+import vosor.server.account.AccountWarnedEvent;
+import vosor.server.account.OrganizationDirectory;
+import vosor.server.account.VerificationReviewedEvent;
+import vosor.server.account.VerificationStatus;
+import vosor.server.account.WarningReason;
+import vosor.server.account.WarningRemovedEvent;
+import vosor.server.administration.ReportHandledEvent;
+import vosor.server.administration.ReportStatus;
+import vosor.server.administration.application.port.NotificationRepository;
+import vosor.server.administration.application.port.ReportRepository;
+import vosor.server.common.ResourceNotFoundException;
+import vosor.server.marketplace.RequestDirection;
+import vosor.server.marketplace.RequestSentEvent;
+import vosor.server.marketplace.RequestsMatchedEvent;
+import vosor.server.portfolio.ProposalPackageCatalog;
+
+/**
+ * Tạo thông báo từ sự kiện của các module. Tiêu đề theo SRS; nội dung chỉ có khi cần nêu lý do (quyết định D-18). Gọi
+ * lại với cùng sự kiện không tạo thêm thông báo (D-16).
+ */
+@Service
+@Transactional
+public class EventNotificationService {
+
+	/** Độ dài cột {@code notifications.title}, tính theo ký tự Unicode. */
+	static final int MAX_TITLE_LENGTH = 255;
+
+	private final NotificationRepository notifications;
+
+	private final OrganizationDirectory organizations;
+
+	private final ProposalPackageCatalog catalog;
+
+	private final ReportRepository reports;
+
+	EventNotificationService(NotificationRepository notifications, OrganizationDirectory organizations,
+			ProposalPackageCatalog catalog, ReportRepository reports) {
+		this.notifications = notifications;
+		this.organizations = organizations;
+		this.catalog = catalog;
+		this.reports = reports;
+	}
+
+	/** UC19-BR4, UC21-BR4. */
+	public void requestSent(RequestSentEvent event) {
+		String template = event.direction() == RequestDirection.APPLY ? "Bạn có yêu cầu Apply mới từ %s"
+				: "Bạn có yêu cầu Interest mới từ %s";
+		long senderId = event.senderAccountId();
+		String sender = organizations.findByAccountIds(Set.of(senderId)).get(senderId).name();
+		create(event.recipientAccountId(), "request-sent:" + event.requestId(), NotificationType.NEW_REQUEST,
+				title(template, sender), null,
+				new NotificationRef(NotificationRef.Type.CONNECTION_REQUEST, event.requestId()));
+	}
+
+	/** UC19-BR5. */
+	public void requestsMatched(RequestsMatchedEvent event) {
+		String proposal = catalog.findProposals(Set.of(event.proposalId())).get(event.proposalId()).name();
+		String title = title("Ghép đôi thành công: Negotiate cho %s đã được mở", proposal);
+		for (long accountId : new long[] { event.volunteerAccountId(), event.sponsorAccountId() }) {
+			create(accountId, "requests-matched:" + event.negotiateId(), NotificationType.NEGOTIATE_MATCHED, title,
+					null, new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+		}
+	}
+
+	/** UC39-BR4. */
+	public void verificationReviewed(VerificationReviewedEvent event) {
+		create(event.accountId(), "verification-reviewed:" + event.requestId(), NotificationType.VERIFICATION_RESULT,
+				event.status() == VerificationStatus.ACCEPTED ? "Yêu cầu xác minh của bạn đã được chấp nhận"
+						: "Yêu cầu xác minh của bạn đã được từ chối",
+				event.denyReason(),
+				new NotificationRef(NotificationRef.Type.VERIFICATION_REQUEST, event.requestId()));
+	}
+
+	/** UC37-BR8, UC38-BR4, UC63-BR5. */
+	public void accountWarned(AccountWarnedEvent event) {
+		Long referenceId = event.referenceId();
+		NotificationRef ref = event.reason() == WarningReason.POST_DELETED && referenceId != null
+				? new NotificationRef(NotificationRef.Type.POST, referenceId) : portfolio(event.accountId());
+		String title = switch (event.reason()) {
+			case POST_DELETED -> "Bài đăng của bạn đã bị xóa do vi phạm và tài khoản bị cảnh cáo";
+			case VERIFICATION_REVOKED -> "Tick xanh Verified của bạn đã bị thu hồi và tài khoản bị cảnh cáo";
+			// PRESENT_VIOLATION có tiêu đề riêng theo UC38-BR8, bổ sung cùng phiên Present ở Phase 3 (#94)
+			case MANUAL, VIOLATION_REPORT, PRESENT_VIOLATION -> "Tài khoản của bạn đã bị cảnh cáo";
+		};
+		create(event.accountId(), "account-warned:" + event.warningId(),
+				event.reason() == WarningReason.VERIFICATION_REVOKED ? NotificationType.VERIFICATION_REVOKED
+						: NotificationType.WARNING,
+				title, event.message(), ref);
+	}
+
+	/** UC37-BR8. */
+	public void warningRemoved(WarningRemovedEvent event) {
+		create(event.accountId(), "warning-removed:" + event.warningId(), NotificationType.WARNING,
+				"Tài khoản của bạn đã bị gỡ cảnh cáo", null, portfolio(event.accountId()));
+	}
+
+	/** UC37-BR8. */
+	public void accountBlocked(AccountBlockedEvent event) {
+		create(event.accountId(), "account-blocked:" + event.blockId(), NotificationType.BLOCK,
+				"Tài khoản của bạn đã bị chặn", event.reason(), portfolio(event.accountId()));
+	}
+
+	/** UC37-BR8. */
+	public void accountUnblocked(AccountUnblockedEvent event) {
+		create(event.accountId(), "account-unblocked:" + event.blockId(), NotificationType.BLOCK,
+				"Tài khoản của bạn đã bị bỏ chặn", null, portfolio(event.accountId()));
+	}
+
+	/** UC44-BR11. Không đưa ghi chú nội bộ của Quản trị viên vào thông báo. */
+	public void reportHandled(ReportHandledEvent event) {
+		ReportData report = reports.find(event.reportId())
+				.orElseThrow(() -> new ResourceNotFoundException("báo cáo vi phạm", event.reportId()));
+		NotificationRef ref = new NotificationRef(switch (report.targetType()) {
+			case PORTFOLIO -> NotificationRef.Type.ACCOUNT;
+			case POST -> NotificationRef.Type.POST;
+		}, report.targetId());
+		create(event.reporterAccountId(), "report-handled:" + event.reportId(), NotificationType.REPORT_RESULT,
+				"Báo cáo của bạn đã được xử lý",
+				event.status() == ReportStatus.RESOLVED ? "Quản trị viên đã áp dụng biện pháp xử lý."
+						: "Quản trị viên đã xem xét và bỏ qua báo cáo.",
+				ref);
+	}
+
+	private void create(long accountId, String eventKey, NotificationType type, String title,
+			@Nullable String content, NotificationRef ref) {
+		notifications.createIfAbsent(new NewNotification(accountId, eventKey, type, title, content, ref));
+	}
+
+	private static NotificationRef portfolio(long accountId) {
+		return new NotificationRef(NotificationRef.Type.ACCOUNT, accountId);
+	}
+
+	/** Tên dài tối đa 255 ký tự, nên rút gọn tên để cả tiêu đề vừa cột. */
+	static String title(String template, String name) {
+		int available = MAX_TITLE_LENGTH - template.formatted("").length();
+		if (name.codePointCount(0, name.length()) <= available) {
+			return template.formatted(name);
+		}
+		return template.formatted(name.substring(0, name.offsetByCodePoints(0, available - 1)) + "…");
+	}
+
+}

@@ -7,9 +7,10 @@ import org.springframework.transaction.annotation.Propagation;
 import vosor.server.account.AccountRegisteredEvent;
 import vosor.server.account.PasswordResetRequestedEvent;
 import vosor.server.account.VerificationLinkRequestedEvent;
+import vosor.server.account.VerificationReviewedEvent;
 import vosor.server.account.application.AccountEmailService;
 
-/** Gửi link qua email sau khi giao dịch nghiệp vụ đã commit; lỗi thì sự kiện được phát lại. */
+/** Gửi email của tài khoản sau khi giao dịch nghiệp vụ đã commit; lỗi thì sự kiện được phát lại. */
 @Component
 class AccountEmailListener {
 
@@ -32,6 +33,11 @@ class AccountEmailListener {
 	@ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
 	void on(PasswordResetRequestedEvent event) {
 		emails.sendPasswordResetLink(event.accountId());
+	}
+
+	@ApplicationModuleListener(propagation = Propagation.NOT_SUPPORTED)
+	void on(VerificationReviewedEvent event) {
+		emails.sendVerificationResult(event.accountId(), event.status(), event.denyReason());
 	}
 
 }

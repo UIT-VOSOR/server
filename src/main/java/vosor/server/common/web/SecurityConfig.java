@@ -84,6 +84,9 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/posts", ApiPaths.V1 + "/posts/*").permitAll()
 						// Tài khoản bị chặn vẫn xem được trạng thái của mình
 						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/auth/me").authenticated()
+						// Tài khoản bị chặn vẫn đọc được thông báo, để biết mình bị chặn và lý do (quyết định D-17)
+						.requestMatchers(ApiPaths.V1 + "/me/notifications", ApiPaths.V1 + "/me/notifications/**")
+						.authenticated()
 						.requestMatchers(ApiPaths.ADMIN_V1 + "/**").hasRole("ADMIN")
 						.anyRequest().hasAnyRole(ALL_ROLES));
 		return http.build();

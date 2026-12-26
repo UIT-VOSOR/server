@@ -81,9 +81,10 @@ public class SanctionService implements AccountSanctions {
 			throw new BusinessException(HttpStatus.CONFLICT, "ALREADY_BLOCKED", "Tổ chức đang bị chặn.");
 		}
 		Instant now = now();
-		long blockId = sanctions.createBlock(accountId, adminId, reason.strip(), violationReportId, now);
+		String blockReason = reason.strip();
+		long blockId = sanctions.createBlock(accountId, adminId, blockReason, violationReportId, now);
 		sanctions.changeStatus(accountId, AccountStatus.BLOCKED, now);
-		events.publishEvent(new AccountBlockedEvent(blockId, accountId));
+		events.publishEvent(new AccountBlockedEvent(blockId, accountId, blockReason));
 	}
 
 	@Transactional
@@ -122,7 +123,8 @@ public class SanctionService implements AccountSanctions {
 		if (account.status() != AccountStatus.BLOCKED) {
 			sanctions.changeStatus(accountId, AccountStatus.WARNED, now);
 		}
-		events.publishEvent(new AccountWarnedEvent(warningId, accountId, cause.reason(), cause.referenceId()));
+		events.publishEvent(new AccountWarnedEvent(warningId, accountId, cause.reason(), cause.referenceId(),
+				notice.message()));
 		return warningId;
 	}
 

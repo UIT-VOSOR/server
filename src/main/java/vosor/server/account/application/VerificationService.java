@@ -87,7 +87,7 @@ public class VerificationService {
 		if (status == VerificationStatus.ACCEPTED) {
 			accounts.markVerified(accountId, now);
 		}
-		events.publishEvent(new VerificationReviewedEvent(requestId, accountId, status));
+		events.publishEvent(new VerificationReviewedEvent(requestId, accountId, status, denyReason));
 		return get(requestId);
 	}
 

@@ -116,7 +116,8 @@ class PostModerationTests {
 		assertThat(jdbc.sql("select count(*) from connection_requests where source_post_id = ?").param(post)
 				.query(Long.class).single()).isOne();
 		assertThat(events.stream(AccountWarnedEvent.class)).containsExactly(
-				new AccountWarnedEvent(warningId, volunteer.id(), WarningReason.POST_DELETED, post));
+				new AccountWarnedEvent(warningId, volunteer.id(), WarningReason.POST_DELETED, post,
+						"Bài vi phạm"));
 		assertThat(events.stream(PostDeletedEvent.class)).containsExactly(new PostDeletedEvent(post, volunteer.id()));
 		assertProblem(delete(post, WARNING), HttpStatus.NOT_FOUND, "NOT_FOUND");
 	}

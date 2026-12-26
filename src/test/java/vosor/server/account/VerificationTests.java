@@ -76,7 +76,7 @@ class VerificationTests {
 		assertThat(api.call(HttpMethod.GET, "/organizations/" + sponsor.id(), null, null)).bodyJson()
 				.hasPathSatisfying("$.verified", v -> v.assertThat().isEqualTo(true));
 		assertThat(events.stream(VerificationReviewedEvent.class))
-				.containsExactly(new VerificationReviewedEvent(id, sponsor.id(), VerificationStatus.ACCEPTED));
+				.containsExactly(new VerificationReviewedEvent(id, sponsor.id(), VerificationStatus.ACCEPTED, null));
 		assertProblem(submitRaw(), HttpStatus.CONFLICT, "ALREADY_VERIFIED");
 	}
 
@@ -91,7 +91,8 @@ class VerificationTests {
 				.hasPathSatisfying("$.status", v -> v.assertThat().isEqualTo("DENIED"))
 				.hasPathSatisfying("$.denyReason", v -> v.assertThat().isEqualTo("Thiếu giấy tờ"));
 		assertThat(events.stream(VerificationReviewedEvent.class))
-				.containsExactly(new VerificationReviewedEvent(id, sponsor.id(), VerificationStatus.DENIED));
+				.containsExactly(new VerificationReviewedEvent(id, sponsor.id(), VerificationStatus.DENIED,
+						"Thiếu giấy tờ"));
 		assertThat(jdbc.sql("select is_verified from accounts where id = ?").param(sponsor.id()).query(Boolean.class)
 				.single()).isFalse();
 		assertThat(submitRaw()).hasStatus(HttpStatus.CREATED);
