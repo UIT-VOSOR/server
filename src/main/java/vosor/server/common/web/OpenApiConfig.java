@@ -2,6 +2,7 @@ package vosor.server.common.web;
 
 import java.math.BigDecimal;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 
 import io.swagger.v3.oas.models.Components;
@@ -12,6 +13,7 @@ import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import io.swagger.v3.oas.models.tags.Tag;
 import org.springdoc.core.customizers.GlobalOperationCustomizer;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.models.GroupedOpenApi;
@@ -37,6 +39,21 @@ class OpenApiConfig {
 	static final String PUBLIC_GROUP = "public";
 
 	static final String ADMIN_GROUP = "admin";
+
+	/** Thứ tự tag trên Swagger UI, theo luồng nghiệp vụ. Thêm controller có tag mới thì thêm tag vào đây. */
+	static final List<String> PUBLIC_TAGS = List.of(
+			// Tài khoản
+			"Đăng ký", "Xác thực", "Quên mật khẩu", "Portfolio của tôi", "Yêu cầu xác minh", "Portfolio tổ chức",
+			// Chuẩn bị nội dung, đăng bài, ghép đôi
+			"Proposal", "Package", "Bài đăng", "Apply/Interest",
+			// Thương lượng, thanh toán
+			"Negotiate", "Chat", "Thanh toán",
+			// Hỗ trợ
+			"Thông báo", "Realtime", "Báo cáo vi phạm");
+
+	static final List<String> ADMIN_TAGS = List.of(
+			"Xác thực Quản trị viên", "Danh mục lĩnh vực", "Duyệt xác minh", "Quản lý tổ chức", "Quản lý bài đăng",
+			"Xử lý báo cáo vi phạm", "Thống kê");
 
 	private static final String BEARER_SCHEME = "bearer";
 
@@ -76,6 +93,20 @@ class OpenApiConfig {
 				new SecurityRequirement().addList(cookieScheme)));
 	}
 
+	/** Swagger UI hiển thị tag theo thứ tự trong đặc tả; tag chưa khai báo nằm cuối. */
+	private static OpenApiCustomizer orderTags(List<String> order) {
+		return openApi -> {
+			if (openApi.getTags() != null) {
+				openApi.setTags(openApi.getTags().stream()
+						.sorted(Comparator.comparingInt((Tag tag) -> {
+							int index = order.indexOf(tag.getName());
+							return index < 0 ? order.size() : index;
+						}).thenComparing(Tag::getName))
+						.toList());
+			}
+		};
+	}
+
 	/** Mô tả hai tham số query {@code cursor}, {@code size} cho các endpoint nhận {@link CursorPageRequest}. */
 	@Bean
 	GlobalOperationCustomizer cursorPageParameters() {
@@ -108,6 +139,7 @@ class OpenApiConfig {
 				.pathsToMatch(ApiPaths.V1 + "/**")
 				.pathsToExclude(ApiPaths.ADMIN_V1 + "/**")
 				.addOpenApiCustomizer(requireSession(DefaultSessionCookies.ORGANIZATION_COOKIE))
+				.addOpenApiCustomizer(orderTags(PUBLIC_TAGS))
 				.build();
 	}
 
@@ -118,6 +150,7 @@ class OpenApiConfig {
 				.displayName("VOSOR Admin API")
 				.pathsToMatch(ApiPaths.ADMIN_V1 + "/**")
 				.addOpenApiCustomizer(requireSession(DefaultSessionCookies.ADMIN_COOKIE))
+				.addOpenApiCustomizer(orderTags(ADMIN_TAGS))
 				.build();
 	}
 

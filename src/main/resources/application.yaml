@@ -129,5 +129,8 @@ springdoc:
   swagger-ui:
     path: /swagger-ui.html
     operations-sorter: alpha
-    tags-sorter: alpha
+    # Không đặt tags-sorter: thứ tự tag theo luồng nghiệp vụ, khai báo trong OpenApiConfig
+    # Thu gọn các tag khi mở trang, kèm ô lọc theo tên tag
+    doc-expansion: none
+    filter: true
   default-produces-media-type: application/json
