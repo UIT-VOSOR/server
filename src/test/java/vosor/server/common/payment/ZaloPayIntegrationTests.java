@@ -29,7 +29,8 @@ class ZaloPayIntegrationTests {
 
 		assertThat(gateway.createOrder(new NewOrder(code, "test", new BigDecimal(10_000), "Test",
 				Duration.ofMinutes(15)))).startsWith("https://");
-		assertThat(gateway.query(code).status()).isEqualTo(OrderState.Status.UNPAID);
+		// Sandbox trả is_processing = true cho cả đơn còn hạn chưa ai trả, nên không phân biệt được hai trạng thái này
+		assertThat(gateway.query(code).status()).isIn(OrderState.Status.UNPAID, OrderState.Status.PROCESSING);
 	}
 
 }

@@ -106,7 +106,8 @@ class ZaloPayGatewayTests {
 	}
 
 	@ParameterizedTest
-	@CsvSource({ "3, 0, true, PROCESSING", "3, 0, false, UNPAID", "2, -54, false, EXPIRED", "2, -101, false, FAILED",
+	@CsvSource({ "3, 0, true, PROCESSING", "3, 0, false, UNPAID", "2, -54, false, EXPIRED",
+			"2, -54, true, EXPIRED", "2, -101, false, FAILED",
 			"2, -217, false, FAILED" })
 	void readsOrderState(int code, int subCode, boolean processing, OrderState.Status expected) {
 		response = "{\"return_code\":%d,\"sub_return_code\":%d,\"is_processing\":%s}".formatted(code, subCode,

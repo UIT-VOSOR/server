@@ -49,7 +49,7 @@ public interface PaymentGateway {
 
 			PAID,
 
-			/** Người trả đã thao tác, cổng đang xử lý. */
+			/** Cổng đang xử lý; ZaloPay Sandbox cũng báo như vậy cho đơn còn hạn chưa ai trả. */
 			PROCESSING,
 
 			UNPAID,
