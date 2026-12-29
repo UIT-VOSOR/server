@@ -37,6 +37,14 @@ public interface NegotiateRepository {
 
 	Optional<Negotiate> find(long negotiateId);
 
+	List<Negotiate> findAll(Collection<Long> negotiateIds);
+
+	/** Id các Negotiate {@code SIGNED} hoặc {@code COMPLETE} của một bên. */
+	Set<Long> findSignedIds(UserRole role, long portfolioId);
+
+	/** Đang {@code SIGNED}, có ít nhất một mục checklist và mọi mục đã nhận. */
+	List<Long> findSignedIdsWithCompletedChecklist();
+
 	/** Khóa Negotiate tới hết giao dịch; bắt buộc trước mọi thao tác ghi (ASR-13). */
 	Optional<Negotiate> lock(long negotiateId);
 
@@ -57,6 +65,9 @@ public interface NegotiateRepository {
 
 	/** Gọi sau {@link #lock}. */
 	void markSigned(long negotiateId);
+
+	/** Post-report đủ ba phần (BR25). Gọi sau {@link #lock}. */
+	void markCompletedBySubmissions(long negotiateId);
 
 	/** Gọi sau {@link #lock}. */
 	void updateCompletionDeadline(long negotiateId, LocalDate deadline);

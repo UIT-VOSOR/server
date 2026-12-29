@@ -27,9 +27,15 @@ import vosor.server.marketplace.RequestsMatchedEvent;
 import vosor.server.negotiate.ConversationUnreadEvent;
 import vosor.server.negotiate.NegotiateDecision;
 import vosor.server.negotiate.NegotiateDecisionChangedEvent;
+import vosor.server.negotiate.NegotiateDirectory;
+import vosor.server.negotiate.NegotiateInfo;
+import vosor.server.negotiate.NegotiateStatus;
+import vosor.server.negotiate.NegotiateStatusChangedEvent;
 import vosor.server.negotiate.NegotiateUpdatedEvent;
 import vosor.server.negotiate.PaymentReceivedEvent;
 import vosor.server.portfolio.ProposalPackageCatalog;
+import vosor.server.postreport.PostReportOpenedEvent;
+import vosor.server.postreport.ReviewFormPublishedEvent;
 
 /**
  * Tạo thông báo từ sự kiện của các module. Tiêu đề theo SRS; nội dung chỉ có khi cần nêu lý do (quyết định D-18). Gọi
@@ -48,15 +54,19 @@ public class EventNotificationService {
 
 	private final ProposalPackageCatalog catalog;
 
+	private final NegotiateDirectory negotiates;
+
 	private final ReportRepository reports;
 
 	private final ApplicationEventPublisher events;
 
 	EventNotificationService(NotificationRepository notifications, OrganizationDirectory organizations,
-			ProposalPackageCatalog catalog, ReportRepository reports, ApplicationEventPublisher events) {
+			ProposalPackageCatalog catalog, NegotiateDirectory negotiates, ReportRepository reports,
+			ApplicationEventPublisher events) {
 		this.notifications = notifications;
 		this.organizations = organizations;
 		this.catalog = catalog;
+		this.negotiates = negotiates;
 		this.reports = reports;
 		this.events = events;
 	}
@@ -125,6 +135,43 @@ public class EventNotificationService {
 		for (long accountId : new long[] { event.volunteerAccountId(), event.sponsorAccountId() }) {
 			create(accountId, "payment-received:" + event.paymentOrderId(), NotificationType.NEGOTIATE_UPDATE, title,
 					null, new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+		}
+	}
+
+	/**
+	 * UC33-BR6: Complete thì báo cho cả hai bên. Ký, Hủy đã có thông báo về lựa chọn của đối tác; Complete do Quản trị
+	 * viên hoặc do một bên bị chặn dùng chung tiêu đề này.
+	 */
+	public void negotiateStatusChanged(NegotiateStatusChangedEvent event) {
+		if (event.current() != NegotiateStatus.COMPLETE) {
+			return;
+		}
+		NegotiateInfo negotiate = negotiates.find(Set.of(event.negotiateId())).get(event.negotiateId());
+		notifyParties(negotiate.volunteerAccountId(), negotiate.sponsorAccountId(),
+				"negotiate-completed:" + event.negotiateId(), NotificationType.NEGOTIATE_UPDATE,
+				title("Negotiate %s đã Complete", proposalName(event.proposalId())), event.negotiateId());
+	}
+
+	/** UC41-BR5. */
+	public void postReportOpened(PostReportOpenedEvent event) {
+		notifyParties(event.volunteerAccountId(), event.sponsorAccountId(),
+				"post-report-opened:" + event.postReportId(), NotificationType.POST_REPORT_OPENED,
+				title("Post-report của Negotiate %s đã mở", proposalName(event.proposalId())), event.negotiateId());
+	}
+
+	/** Quyết định D-26. */
+	public void reviewFormPublished(ReviewFormPublishedEvent event) {
+		create(event.partnerAccountId(), "review-form-published:" + event.reviewFormId(),
+				NotificationType.NEGOTIATE_UPDATE,
+				title("Đối tác đã công bố form đánh giá trong Negotiate %s", proposalName(event.proposalId())), null,
+				new NotificationRef(NotificationRef.Type.NEGOTIATE, event.negotiateId()));
+	}
+
+	private void notifyParties(long volunteerAccountId, long sponsorAccountId, String eventKey, NotificationType type,
+			String title, long negotiateId) {
+		for (long accountId : new long[] { volunteerAccountId, sponsorAccountId }) {
+			create(accountId, eventKey, type, title, null,
+					new NotificationRef(NotificationRef.Type.NEGOTIATE, negotiateId));
 		}
 	}
 

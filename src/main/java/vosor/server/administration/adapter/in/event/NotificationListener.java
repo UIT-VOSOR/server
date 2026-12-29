@@ -14,8 +14,11 @@ import vosor.server.marketplace.RequestSentEvent;
 import vosor.server.marketplace.RequestsMatchedEvent;
 import vosor.server.negotiate.ConversationUnreadEvent;
 import vosor.server.negotiate.NegotiateDecisionChangedEvent;
+import vosor.server.negotiate.NegotiateStatusChangedEvent;
 import vosor.server.negotiate.NegotiateUpdatedEvent;
 import vosor.server.negotiate.PaymentReceivedEvent;
+import vosor.server.postreport.PostReportOpenedEvent;
+import vosor.server.postreport.ReviewFormPublishedEvent;
 
 /** Tạo thông báo sau khi giao dịch nghiệp vụ đã commit; lỗi thì sự kiện được phát lại (ASR-15). */
 @Component
@@ -55,6 +58,21 @@ class NotificationListener {
 	@ApplicationModuleListener
 	void on(PaymentReceivedEvent event) {
 		notifications.paymentReceived(event);
+	}
+
+	@ApplicationModuleListener
+	void on(NegotiateStatusChangedEvent event) {
+		notifications.negotiateStatusChanged(event);
+	}
+
+	@ApplicationModuleListener
+	void on(PostReportOpenedEvent event) {
+		notifications.postReportOpened(event);
+	}
+
+	@ApplicationModuleListener
+	void on(ReviewFormPublishedEvent event) {
+		notifications.reviewFormPublished(event);
 	}
 
 	@ApplicationModuleListener

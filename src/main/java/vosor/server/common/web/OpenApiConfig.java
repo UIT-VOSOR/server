@@ -47,7 +47,7 @@ class OpenApiConfig {
 			// Chuẩn bị nội dung, đăng bài, ghép đôi
 			"Proposal", "Package", "Bài đăng", "Apply/Interest",
 			// Thương lượng, thanh toán
-			"Negotiate", "Chat", "Thanh toán",
+			"Negotiate", "Chat", "Thanh toán", "Post-report",
 			// Hỗ trợ
 			"Thông báo", "Realtime", "Báo cáo vi phạm");
 

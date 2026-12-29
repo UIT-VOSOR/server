@@ -114,6 +114,9 @@ vosor:
   payment:
     # Truy vấn ZaloPay các đơn đã hết hạn (15 phút) mà chưa có callback, chạy mỗi phút
     reconcile-cron: "0 * * * * *"
+  post-report:
+    # Mở bù Post-report cho Negotiate đã nhận đủ checklist mà chưa có, mỗi 10 phút
+    open-missing-cron: "0 */10 * * * *"
   session-cookie:
     # Cookie phiên của Web chỉ gửi qua HTTPS; tên miền đặt theo môi trường
     secure: true

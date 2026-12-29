@@ -82,6 +82,8 @@ class SecurityConfig {
 						.requestMatchers(HttpMethod.GET,
 								ApiPaths.V1 + "/organizations/*/proposals", ApiPaths.V1 + "/proposals/*",
 								ApiPaths.V1 + "/organizations/*/packages", ApiPaths.V1 + "/packages/*").permitAll()
+						// Kết quả Post-report của tổ chức (UC06, BR12)
+						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/organizations/*/post-reports").permitAll()
 						// Marketplace: Khách xem bài Công khai (BR15, UC07, UC08)
 						.requestMatchers(HttpMethod.GET, ApiPaths.V1 + "/posts", ApiPaths.V1 + "/posts/*").permitAll()
 						// Callback thanh toán: xác thực bằng chữ ký trong nội dung (UC30)

@@ -102,6 +102,30 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 	}
 
 	@Override
+	public List<Negotiate> findAll(Collection<Long> negotiateIds) {
+		if (negotiateIds.isEmpty()) {
+			return List.of();
+		}
+		return jdbc.sql(SELECT + "where id in (:ids)").param("ids", negotiateIds)
+				.query(JdbcNegotiateRepository::map).list();
+	}
+
+	@Override
+	public Set<Long> findSignedIds(UserRole role, long portfolioId) {
+		return jdbc.sql("select id from negotiates where status in ('SIGNED', 'COMPLETE') and "
+				+ (role == UserRole.VOLUNTEER ? "volunteer_portfolio_id" : "sponsor_portfolio_id") + " = ?")
+				.param(portfolioId).query(Long.class).set();
+	}
+
+	@Override
+	public List<Long> findSignedIdsWithCompletedChecklist() {
+		return jdbc.sql("""
+				select n.id from negotiates n join checklist_items i on i.negotiate_id = n.id
+				where n.status = 'SIGNED' group by n.id having bool_and(i.is_received) order by n.id
+				""").query(Long.class).list();
+	}
+
+	@Override
 	public Optional<Negotiate> lock(long negotiateId) {
 		return jdbc.sql(SELECT + "where id = ? for update").param(negotiateId).query(JdbcNegotiateRepository::map)
 				.optional();
@@ -148,6 +172,15 @@ class JdbcNegotiateRepository implements NegotiateRepository {
 	public void markSigned(long negotiateId) {
 		jdbc.sql("update negotiates set status = 'SIGNED', signed_at = now(), updated_at = now() where id = ?")
 				.param(negotiateId).update();
+	}
+
+	@Override
+	public void markCompletedBySubmissions(long negotiateId) {
+		jdbc.sql("""
+				update negotiates set status = 'COMPLETE', complete_source = 'BOTH_SUBMITTED', completed_at = now(),
+				       updated_at = now()
+				where id = ?
+				""").param(negotiateId).update();
 	}
 
 	@Override

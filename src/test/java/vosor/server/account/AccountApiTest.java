@@ -17,7 +17,7 @@ import vosor.server.common.storage.FakeStorageConfiguration;
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
 @SpringBootTest(properties = { "vosor.auth.registration-cleanup-cron=-", "vosor.auth.warning-expiry-cron=-",
-		"vosor.payment.reconcile-cron=-" })
+		"vosor.payment.reconcile-cron=-", "vosor.post-report.open-missing-cron=-" })
 @Import({ TestcontainersConfiguration.class, FakeMailConfiguration.class, FakeStorageConfiguration.class })
 @RecordApplicationEvents
 public @interface AccountApiTest {
