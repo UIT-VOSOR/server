@@ -12,11 +12,13 @@ services:
       POSTGRES_DB: postgres
       POSTGRES_USER: ${POSTGRES_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt biến môi trường POSTGRES_PASSWORD}
+      # Mật khẩu của vosor_ai, tài khoản AI Service dùng (docker/postgres/02-ai-schema.sql)
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Cần đặt biến môi trường AI_DB_PASSWORD}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      # Bật extension vector; chỉ chạy khi volume còn trống
+      # Bật extension vector, tạo tài khoản và schema ai; chỉ chạy khi volume còn trống
       - ./docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
