@@ -5,7 +5,7 @@ import java.util.regex.Pattern;
 import org.springframework.core.NestedExceptionUtils;
 
 /**
- * Không chuyển được email. Không giữ exception gốc làm {@code cause}, vì thông báo của máy chủ SMTP thường chứa địa chỉ
+ * Không chuyển được email. Không giữ exception gốc làm {@code cause}, vì thông báo lỗi của nhà cung cấp có thể chứa địa chỉ
  * người nhận và sẽ bị ghi vào log.
  */
 class EmailDeliveryException extends RuntimeException {

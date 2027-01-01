@@ -26,18 +26,6 @@ spring:
       republish-outstanding-events-on-restart: true
       # Giữ bản ghi đã hoàn tất (completion_date) để tra cứu; dọn định kỳ theo vosor.events bên dưới
       completion-mode: update
-  mail:
-    # SMTP của Resend; máy chủ và tài khoản đặt theo môi trường
-    default-encoding: UTF-8
-    properties:
-      mail.smtp.auth: true
-      # Bắt buộc mã hóa, không gửi mật khẩu qua kết nối thường
-      mail.smtp.starttls.enable: true
-      mail.smtp.starttls.required: true
-      # Mặc định của JavaMail là chờ vô hạn
-      mail.smtp.connectiontimeout: 5000
-      mail.smtp.timeout: 10000
-      mail.smtp.writetimeout: 10000
   task:
     execution:
       # STOMP khai báo executor riêng nên Spring Boot sẽ không tạo executor mặc định; listener sự kiện (@Async) cần nó
@@ -67,10 +55,6 @@ logging:
     org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
 
 management:
-  health:
-    mail:
-      # Máy chủ email lỗi không được làm Backend bị coi là hỏng (ASR-06)
-      enabled: false
   endpoints:
     web:
       exposure:

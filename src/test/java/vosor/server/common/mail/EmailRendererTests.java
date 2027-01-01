@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class EmailRendererTests {
 
 	final EmailRenderer renderer = new EmailRenderer(
-			new MailProperties(Delivery.FILE, "noreply@example.com", URI.create("https://web.test")));
+			new MailProperties(Delivery.FILE, "noreply@example.com", URI.create("https://web.test"), null));
 
 	@Test
 	void verificationFollowsSrs() {

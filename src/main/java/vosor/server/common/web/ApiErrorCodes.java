@@ -15,6 +15,8 @@ final class ApiErrorCodes {
 
 	static final String ACCOUNT_BLOCKED = "ACCOUNT_BLOCKED";
 
+	static final String ORIGIN_NOT_ALLOWED = "ORIGIN_NOT_ALLOWED";
+
 	static final String INTERNAL_ERROR = "INTERNAL_ERROR";
 
 	private ApiErrorCodes() {

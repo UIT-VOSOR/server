@@ -1,0 +1,76 @@
+# Build, test mỗi PR; merge vào master thì triển khai lên Railway (#23).
+#
+# Triển khai chỉ chạy khi đã đặt trong Settings > Secrets and variables > Actions:
+#   - Variable RAILWAY_DEPLOY_ENABLED = true   (công tắc, bật sau khi xong #73)
+#   - Variable RAILWAY_SERVICE                 (tên hoặc id service Backend)
+#   - Secret   RAILWAY_TOKEN                   (project token của môi trường production)
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, master]
+  push:
+    branches: [dev, master]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Build và test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      # Push mới vào PR thì hủy lần chạy cũ; trên dev, master thì mỗi commit đều được chạy
+      group: test-${{ github.event.pull_request.number || github.sha }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - name: Kiểm thử kiến trúc (Spring Modulith, ArchUnit)
+        run: ./gradlew test --tests "*ModularityTests" --tests "*LayeredArchitectureTests"
+      # Testcontainers dùng Docker có sẵn trên runner
+      - name: Build và toàn bộ test
+        run: ./gradlew build
+      - name: Lưu báo cáo test khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: build/reports/tests
+          retention-days: 7
+
+  deploy:
+    name: Triển khai Railway
+    needs: test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master' && vars.RAILWAY_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      # Mỗi lần một bản, không ngắt giữa chừng (Flyway có thể đang chạy)
+      group: deploy-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Cài Railway CLI
+        run: npm install --global @railway/cli@5.91.2
+      # Chờ tới khi bản mới chạy được (qua health check) hoặc lỗi. Repo công khai nên không in log của Backend ra đây
+      - name: railway up
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
+          RAILWAY_SERVICE: ${{ vars.RAILWAY_SERVICE }}
+        run: |
+          : "${RAILWAY_TOKEN:?Thiếu secret RAILWAY_TOKEN}" "${RAILWAY_SERVICE:?Thiếu variable RAILWAY_SERVICE}"
+          if ! railway up --service "$RAILWAY_SERVICE" > "$RUNNER_TEMP/deploy.log" 2>&1; then
+            head -n 5 "$RUNNER_TEMP/deploy.log"
+            echo "::error::Triển khai lỗi, xem log đầy đủ trên Railway"
+            exit 1
+          fi

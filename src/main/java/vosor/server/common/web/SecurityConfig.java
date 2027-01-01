@@ -11,6 +11,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
+import org.springframework.web.filter.CorsFilter;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 
 import vosor.server.common.ApiPaths;
@@ -50,6 +51,8 @@ class SecurityConfig {
 				.formLogin(form -> form.disable())
 				.httpBasic(basic -> basic.disable())
 				.logout(logout -> logout.disable())
+				// Trước cả CorsFilter, để preflight gọi thẳng Railway cũng bị từ chối
+				.addFilterBefore(new OriginGuardFilter(clientIps, exceptionResolver), CorsFilter.class)
 				.addFilterBefore(new SessionAuthenticationFilter(authenticator, cookies),
 						AnonymousAuthenticationFilter.class)
 				.addFilterBefore(new RequestGuardFilter(clientIps, rateLimiter, exceptionResolver),

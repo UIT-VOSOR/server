@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -45,7 +46,8 @@ import static org.awaitility.Awaitility.await;
 
 /** Kết nối STOMP qua WebSocket thật (#55). Giới hạn đặt thấp để kiểm tra được. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
-		"vosor.client-ip.behind-cloudflare=true", "vosor.realtime.max-sessions=6",
+		"vosor.client-ip.behind-cloudflare=true",
+		"vosor.client-ip.cloudflare-secret=" + StompClient.CLOUDFLARE_SECRET, "vosor.realtime.max-sessions=6",
 		"vosor.realtime.max-sessions-per-account=2", "vosor.realtime.max-guest-sessions=3",
 		"vosor.realtime.max-guest-sessions-per-ip=2" })
 @Import({ TestcontainersConfiguration.class, FakeMailConfiguration.class, FakeStorageConfiguration.class })
@@ -86,7 +88,9 @@ class RealtimeTests {
 	@BeforeEach
 	void setUp() {
 		accounts = new AccountFixtures(jdbc);
-		api = new ApiClient(context);
+		HttpHeaders fromCloudflare = new HttpHeaders();
+		fromCloudflare.set("X-Vosor-Edge-Secret", StompClient.CLOUDFLARE_SECRET);
+		api = new ApiClient(context, fromCloudflare);
 	}
 
 	@AfterEach

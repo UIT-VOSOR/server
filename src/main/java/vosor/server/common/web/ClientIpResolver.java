@@ -18,7 +18,7 @@ import org.springframework.util.StringUtils;
  * <ol>
  * <li>{@value #FORWARDED_IP_HEADER}, khi {@value #PROXY_SECRET_HEADER} đúng khóa: request do Server Component gửi thay
  * người dùng.</li>
- * <li>{@value #CLOUDFLARE_HEADER}, khi Backend đứng sau Cloudflare Tunnel.</li>
+ * <li>{@value #CLOUDFLARE_HEADER}, khi {@value #CLOUDFLARE_SECRET_HEADER} đúng khóa: request đi qua Cloudflare.</li>
  * <li>Địa chỉ kết nối.</li>
  * </ol>
  */
@@ -28,6 +28,9 @@ public class ClientIpResolver {
 	static final String FORWARDED_IP_HEADER = "X-Vosor-Client-Ip";
 
 	static final String PROXY_SECRET_HEADER = "X-Vosor-Proxy-Secret";
+
+	/** Cloudflare gắn bằng Transform Rule, ghi đè giá trị mà client tự gửi. */
+	static final String CLOUDFLARE_SECRET_HEADER = "X-Vosor-Edge-Secret";
 
 	static final String CLOUDFLARE_HEADER = "CF-Connecting-IP";
 
@@ -46,7 +49,7 @@ public class ClientIpResolver {
 		if (isFromWebServer(request)) {
 			ip = normalize(request.getHeader(FORWARDED_IP_HEADER));
 		}
-		if (ip == null && properties.behindCloudflare()) {
+		if (ip == null && isFromCloudflare(request)) {
 			ip = normalize(request.getHeader(CLOUDFLARE_HEADER));
 		}
 		if (ip == null) {
@@ -55,9 +58,22 @@ public class ClientIpResolver {
 		return ip != null ? ip : "unknown";
 	}
 
+	/** Dev và test không đứng sau Cloudflare nên nhận mọi request. */
+	boolean isTrustedOrigin(HttpServletRequest request) {
+		return !properties.behindCloudflare() || isFromCloudflare(request) || isFromWebServer(request);
+	}
+
+	private boolean isFromCloudflare(HttpServletRequest request) {
+		return properties.behindCloudflare()
+				&& hasSecret(request, CLOUDFLARE_SECRET_HEADER, properties.cloudflareSecret());
+	}
+
 	private boolean isFromWebServer(HttpServletRequest request) {
-		String secret = properties.webProxySecret();
-		String actual = request.getHeader(PROXY_SECRET_HEADER);
+		return hasSecret(request, PROXY_SECRET_HEADER, properties.webProxySecret());
+	}
+
+	private static boolean hasSecret(HttpServletRequest request, String header, @Nullable String secret) {
+		String actual = request.getHeader(header);
 		return StringUtils.hasText(secret) && actual != null && MessageDigest.isEqual(
 				secret.getBytes(StandardCharsets.UTF_8), actual.getBytes(StandardCharsets.UTF_8));
 	}
