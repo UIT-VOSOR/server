@@ -20,7 +20,8 @@ RUN ./gradlew --no-daemon bootJar -x test \
 FROM eclipse-temurin:21-jre-alpine
 WORKDIR /app
 
-RUN addgroup -S vosor && adduser -S vosor -G vosor
+RUN addgroup -S vosor && adduser -S vosor -G vosor \
+    && mkdir logs && chown vosor:vosor logs
 USER vosor
 
 # Tách layer: dependency ít thay đổi nằm dưới, mã ứng dụng nằm trên cùng

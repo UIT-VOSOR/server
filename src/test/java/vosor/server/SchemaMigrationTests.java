@@ -34,13 +34,13 @@ class SchemaMigrationTests {
 
 		assertThat(tables).containsExactlyInAnyOrder(
 				// account (Portfolio_Account)
-				"admins", "accounts", "auth_tokens", "volunteer_portfolios", "sponsor_portfolios", "fields",
+				"admins", "accounts", "auth_tokens", "login_sessions", "volunteer_portfolios", "sponsor_portfolios", "fields",
 				"account_fields", "verification_requests", "verification_revocations", "warnings", "account_blocks",
 				// portfolio (Portfolio_Proposal_Package)
 				"proposals", "proposal_fields", "proposal_custom_fields", "packages", "package_items",
 				"package_fields", "package_custom_fields",
 				// marketplace (Marketplace_Post_Present)
-				"posts", "post_packages", "present_sessions", "present_session_packages", "comments",
+				"posts", "post_packages", "post_search", "present_sessions", "present_session_packages", "comments",
 				"comment_reports", "connection_requests", "request_packages",
 				// negotiate (Negotiate_Chat)
 				"conversations", "conversation_participants", "messages", "negotiates", "negotiate_packages",
@@ -210,6 +210,33 @@ class SchemaMigrationTests {
 				insert into violation_reports (reporter_account_id, target_type, target_account_id, reason)
 				values (%d, 'POST', %d, 'Lý do')
 				""".formatted(insertAccount("SPONSOR"), insertAccount("VOLUNTEER")), "violation_reports_target_chk");
+	}
+
+	@Test
+	void rejectsSecondPendingVerificationRequest() {
+		String insert = "insert into verification_requests (account_id) values (%d)".formatted(insertAccount("SPONSOR"));
+		jdbc.sql(insert).update();
+
+		assertViolates(insert, "verification_requests_one_pending_uk");
+	}
+
+	@Test
+	void rejectsDeniedVerificationRequestWithoutReason() {
+		assertViolates("""
+				insert into verification_requests (account_id, status, reviewed_by, reviewed_at)
+				values (%d, 'DENIED', %d, now())
+				""".formatted(insertAccount("SPONSOR"), insertAdmin()), "verification_requests_deny_reason_chk");
+	}
+
+	@Test
+	void rejectsLoginSessionWithoutExactlyOneOwner() {
+		assertViolates("insert into login_sessions (expires_at) values (now())", "login_sessions_owner_chk");
+	}
+
+	@Test
+	void rejectsLoginSessionWithTwoOwners() {
+		assertViolates("insert into login_sessions (account_id, admin_id, expires_at) values (%d, %d, now())"
+				.formatted(insertAccount("SPONSOR"), insertAdmin()), "login_sessions_owner_chk");
 	}
 
 	private void assertViolates(String sql, String constraintName) {

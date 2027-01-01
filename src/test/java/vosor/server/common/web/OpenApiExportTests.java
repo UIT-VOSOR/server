@@ -4,7 +4,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +47,26 @@ class OpenApiExportTests {
 		Files.createDirectories(OUTPUT_DIR);
 		Files.writeString(OUTPUT_DIR.resolve(group + ".json"), result.getResponse().getContentAsString(),
 				StandardCharsets.UTF_8);
+	}
+
+	/** Tag mới phải được thêm vào thứ tự trong {@link OpenApiConfig}. */
+	@ParameterizedTest
+	@ValueSource(strings = { OpenApiConfig.PUBLIC_GROUP, OpenApiConfig.ADMIN_GROUP })
+	void tagsFollowBusinessFlow(String group) {
+		List<String> expected = group.equals(OpenApiConfig.ADMIN_GROUP)
+				? OpenApiConfig.ADMIN_TAGS : OpenApiConfig.PUBLIC_TAGS;
+
+		assertThat(mvc.get().uri("/v3/api-docs/" + group)).hasStatusOk()
+				.bodyJson().extractingPath("$.tags[*].name").asArray().containsExactlyElementsOf(expected);
+	}
+
+	@Test
+	void swaggerUiKeepsTagOrderOfSpec() {
+		assertThat(mvc.get().uri("/v3/api-docs/swagger-config")).hasStatusOk()
+				.bodyJson()
+				.doesNotHavePath("$.tagsSorter")
+				.hasPathSatisfying("$.docExpansion", v -> v.assertThat().isEqualTo("none"))
+				.hasPathSatisfying("$.filter", v -> v.assertThat().asString().isEqualTo("true"));
 	}
 
 	@ParameterizedTest

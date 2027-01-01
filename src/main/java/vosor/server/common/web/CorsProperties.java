@@ -12,5 +12,5 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  * @param maxAge thời gian (giây) trình duyệt được cache kết quả preflight
  */
 @ConfigurationProperties("vosor.cors")
-record CorsProperties(@DefaultValue List<String> allowedOrigins, @DefaultValue("3600") long maxAge) {
+public record CorsProperties(@DefaultValue List<String> allowedOrigins, @DefaultValue("3600") long maxAge) {
 }

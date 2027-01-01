@@ -22,7 +22,7 @@ import org.jspecify.annotations.Nullable;
  * }</pre>
  *
  * (SQL thuần; cần {@code cast} vì PostgreSQL không suy ra được kiểu của tham số chỉ dùng trong {@code is null}),
- * rồi gọi {@link CursorPage#of} để dựng trang. Bộ lọc quyền xem (BR05) phải áp vào truy vấn này, trước {@code limit}.
+ * rồi gọi {@link CursorPage#of} để dựng trang. Bộ lọc quyền xem ({@link VisibilityFilter}, BR05) phải áp vào truy vấn này, trước {@code limit}.
  *
  * @param after vị trí bản ghi cuối trang trước; {@code null} là trang đầu
  * @param size số bản ghi tối đa của trang, từ 1 đến {@link #MAX_SIZE}

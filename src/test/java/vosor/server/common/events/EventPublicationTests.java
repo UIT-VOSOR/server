@@ -15,9 +15,11 @@ import org.springframework.modulith.events.EventPublication;
 import org.springframework.modulith.events.IncompleteEventPublications;
 import org.springframework.modulith.test.ApplicationModuleTest;
 import org.springframework.modulith.test.Scenario;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import vosor.server.TestcontainersConfiguration;
+import vosor.server.common.SessionAuthenticator;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,6 +30,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ApplicationModuleTest
 @Import(TestcontainersConfiguration.class)
 class EventPublicationTests {
+
+	/** Module account (không được nạp trong test này) cài đặt; chuỗi filter bảo mật của common cần. */
+	@MockitoBean
+	SessionAuthenticator sessionAuthenticator;
 
 	@Autowired
 	CompletedEventPublications completed;

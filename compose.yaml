@@ -6,16 +6,20 @@
 services:
   postgres:
     # PostgreSQL 17, cùng bản chạy trên VPS (C-TEC-06)
-    image: postgres:17-alpine
+    image:  pgvector/pgvector:pg17
     container_name: vosor-postgres
     environment:
       POSTGRES_DB: postgres
       POSTGRES_USER: ${POSTGRES_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt biến môi trường POSTGRES_PASSWORD}
+      # Mật khẩu của vosor_ai, tài khoản AI Service dùng (docker/postgres/02-ai-schema.sql)
+      AI_DB_PASSWORD: ${AI_DB_PASSWORD:?Cần đặt biến môi trường AI_DB_PASSWORD}
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Bật extension vector, tạo tài khoản và schema ai; chỉ chạy khi volume còn trống
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
@@ -33,12 +37,39 @@ services:
       POSTGRES_USERNAME: ${POSTGRES_USERNAME:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Cần đặt biến môi trường POSTGRES_PASSWORD}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+      # Để trống giá trị: chỉ truyền vào container khi có trong .env hoặc shell (bắt buộc với profile prod)
+      AUTH_TOKEN_SECRET:
+      SESSION_COOKIE_DOMAIN:
+      WEB_PROXY_SECRET:
+      CLOUDFLARE_ORIGIN_SECRET:
+      R2_ENDPOINT:
+      R2_BUCKET:
+      R2_ACCESS_KEY_ID:
+      R2_SECRET_ACCESS_KEY:
+      ZALOPAY_APP_ID:
+      ZALOPAY_KEY1:
+      ZALOPAY_KEY2:
+      ZALOPAY_CALLBACK_URL:
+      MAIL_DELIVERY:
+      MAIL_FROM:
+      RESEND_API_KEY:
+      WEB_BASE_URL:
     ports:
       - "${SERVER_PORT:-8080}:8080"
+    volumes:
+      # Log JSON của profile prod, giữ 30 ngày
+      - server-logs:/app/logs
+    logging:
+      # Giới hạn log console mà Docker giữ lại
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
     depends_on:
       postgres:
         condition: service_healthy
     restart: unless-stopped
 
 volumes:
+  server-logs:
   postgres-data:

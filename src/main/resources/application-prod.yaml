@@ -1,14 +1,64 @@
-# Profile prod: PostgreSQL 17 trên VPS cùng Backend (C-TEC-06). Mọi giá trị lấy từ biến môi trường, không có mặc định.
+# Profile prod: các service trên Railway, Cloudflare đứng trước (C-TEC-08, C-TEC-10). Mọi giá trị lấy từ biến môi trường, không có mặc định.
 spring:
   datasource:
     url: ${POSTGRES_URL}
     username: ${POSTGRES_USERNAME}
     password: ${POSTGRES_PASSWORD}
 
+logging:
+  file:
+    # Trong container, thư mục này là volume (compose.yaml). Ghi song song ra console
+    name: /app/logs/server.log
+  structured:
+    format:
+      # Mỗi dòng một JSON (Elastic Common Schema), kèm các cặp khóa - giá trị của log
+      file: ecs
+  logback:
+    rollingpolicy:
+      # Mỗi ngày (và mỗi 50MB) một file nén, giữ 30 ngày (ASR-19)
+      max-file-size: 50MB
+      max-history: 30
+      clean-history-on-start: true
+
 vosor:
+  mail:
+    delivery: resend
+    # Tên miền phải được xác thực (SPF/DKIM) trên Resend
+    from: ${MAIL_FROM}
+    resend-api-key: ${RESEND_API_KEY}
+    # Link trong email trỏ tới Web, ví dụ https://vosor.brakenull.dev
+    web-base-url: ${WEB_BASE_URL}
   cors:
-    # Danh sách origin phân tách bằng dấu phẩy, ví dụ https://vosor.vn,https://admin.vosor.vn
+    # Danh sách origin phân tách bằng dấu phẩy, ví dụ https://vosor.brakenull.dev
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  session-cookie:
+    # Tên miền chung của Web (vosor.brakenull.dev) và API (api-vosor.brakenull.dev): brakenull.dev
+    domain: ${SESSION_COOKIE_DOMAIN}
+  auth:
+    # Khóa ký token phiên, ít nhất 32 byte. Đổi khóa làm mọi phiên đang có mất hiệu lực
+    token-secret: ${AUTH_TOKEN_SECRET}
+  client-ip:
+    # Từ chối request không có một trong hai khóa dưới đây, trừ health check (C-TEC-10)
+    behind-cloudflare: true
+    # Khóa Cloudflare gắn vào header X-Vosor-Edge-Secret; đúng khóa thì mới tin CF-Connecting-IP
+    cloudflare-secret: ${CLOUDFLARE_ORIGIN_SECRET}
+    # Khóa dùng chung với Web: server Next.js gọi qua mạng riêng và chuyển tiếp IP người dùng
+    web-proxy-secret: ${WEB_PROXY_SECRET}
+  payment:
+    # ZaloPay Sandbox, không dùng tiền thật (C-INT-01)
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID}
+      key1: ${ZALOPAY_KEY1}
+      key2: ${ZALOPAY_KEY2}
+      # https://api-vosor.brakenull.dev/api/v1/payments/zalopay/callback
+      callback-url: ${ZALOPAY_CALLBACK_URL}
+  storage:
+    # Bucket riêng tư trên Cloudflare R2 (C-TEC-11)
+    r2:
+      endpoint: ${R2_ENDPOINT}
+      bucket: ${R2_BUCKET}
+      access-key-id: ${R2_ACCESS_KEY_ID}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY}
 
 springdoc:
   # Không công khai Swagger UI/đặc tả trên production; file OpenAPI được xuất lúc build (./gradlew exportOpenApi)

@@ -9,7 +9,35 @@ spring:
     locations: classpath:db/migration, classpath:db/seed
 
 vosor:
+  mail:
+    # file: ghi email ra thư mục tạm (đường dẫn có trong log), không gửi thật. resend: gửi thật
+    delivery: ${MAIL_DELIVERY:file}
+    from: ${MAIL_FROM:noreply@brakenull.dev}
+    # Chỉ dùng khi MAIL_DELIVERY=resend
+    resend-api-key: ${RESEND_API_KEY:}
+    web-base-url: ${WEB_BASE_URL:http://localhost:3000}
   cors:
     # Dev server của Web (Web client và Web admin chung một ứng dụng Next.js)
     allowed-origins:
       - http://localhost:3000
+  session-cookie:
+    # Dev chạy http://localhost
+    secure: false
+  auth:
+    # Khóa chỉ dùng cho dev/test, không phải secret; prod bắt buộc đặt AUTH_TOKEN_SECRET
+    token-secret: ${AUTH_TOKEN_SECRET:dev-only-token-secret-khong-dung-cho-prod}
+  payment:
+    # Có thể bỏ trống: ứng dụng vẫn chạy, chỉ chức năng thanh toán báo lỗi
+    zalopay:
+      app-id: ${ZALOPAY_APP_ID:}
+      key1: ${ZALOPAY_KEY1:}
+      key2: ${ZALOPAY_KEY2:}
+      # Bỏ trống: không nhận callback, đơn chỉ được cập nhật khi truy vấn lúc hết hạn
+      callback-url: ${ZALOPAY_CALLBACK_URL:}
+  storage:
+    # Có thể bỏ trống: ứng dụng vẫn chạy, chỉ chức năng tải file báo lỗi
+    r2:
+      endpoint: ${R2_ENDPOINT:}
+      bucket: ${R2_BUCKET:}
+      access-key-id: ${R2_ACCESS_KEY_ID:}
+      secret-access-key: ${R2_SECRET_ACCESS_KEY:}

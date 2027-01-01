@@ -31,6 +31,13 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-flyway")
 	implementation("org.flywaydb:flyway-database-postgresql")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:${property("springdocVersion")}")
+	implementation("org.springframework.boot:spring-boot-starter-websocket")
+	implementation(platform("software.amazon.awssdk:bom:2.61.7"))
+	implementation("software.amazon.awssdk:s3") {
+		exclude(group = "software.amazon.awssdk", module = "netty-nio-client")
+		exclude(group = "software.amazon.awssdk", module = "apache5-client")
+	}
+	implementation("software.amazon.awssdk:url-connection-client")
 	runtimeOnly("org.postgresql:postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-data-jpa-test")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
@@ -51,6 +58,8 @@ dependencyManagement {
 tasks.withType<Test> {
 	// Test không đi qua main(), nên đặt múi giờ JVM ở đây (xem ServerApplication)
 	systemProperty("user.timezone", "UTC")
+	// Không gửi email thật khi chạy test, kể cả khi shell đã nạp .env
+	environment("MAIL_DELIVERY", "file")
 	useJUnitPlatform()
 }
 
