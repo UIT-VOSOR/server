@@ -27,10 +27,15 @@ public final class ApiClient {
 	private final MockMvcTester mvc;
 
 	public ApiClient(WebApplicationContext context) {
+		this(context, new HttpHeaders());
+	}
+
+	/** @param headers gửi kèm mọi request, ví dụ khóa do Cloudflare gắn */
+	public ApiClient(WebApplicationContext context, HttpHeaders headers) {
 		int number = NEXT_IP.getAndIncrement();
 		String ip = "10.1.%d.%d".formatted(number / 256, number % 256);
 		this.mvc = MockMvcTester.from(context, builder -> builder.apply(springSecurity())
-				.defaultRequest(get("/").with(request -> {
+				.defaultRequest(get("/").headers(headers).with(request -> {
 					request.setRemoteAddr(ip);
 					return request;
 				})).build());

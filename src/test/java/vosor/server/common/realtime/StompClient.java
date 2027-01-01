@@ -17,6 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** Client STOMP tối giản, thấy được nguyên văn frame và mã đóng WebSocket. */
 class StompClient implements WebSocket.Listener, AutoCloseable {
 
+	static final String CLOUDFLARE_SECRET = "khoa-cloudflare";
+
 	private static final HttpClient HTTP = HttpClient.newHttpClient();
 
 	private final BlockingQueue<String> frames = new LinkedBlockingQueue<>();
@@ -29,16 +31,30 @@ class StompClient implements WebSocket.Listener, AutoCloseable {
 
 	StompClient(int port, String ip, @Nullable String origin) {
 		WebSocket.Builder builder = HTTP.newWebSocketBuilder().subprotocols("v12.stomp")
-				.connectTimeout(Duration.ofSeconds(10)).header("CF-Connecting-IP", ip);
+				.connectTimeout(Duration.ofSeconds(10)).header("CF-Connecting-IP", ip)
+				.header("X-Vosor-Edge-Secret", CLOUDFLARE_SECRET);
 		if (origin != null) {
 			builder.header("Origin", origin);
 		}
 		this.socket = builder.buildAsync(URI.create("ws://localhost:" + port + "/ws"), this).join();
 	}
 
-	/** @param header dòng header xác thực; rỗng là Khách */
+	/**
+	 * Chờ một chút sau CONNECTED: nếu frame kế tiếp bị từ chối khi luồng gửi CONNECTED chưa nhả khóa, Spring đóng kết nối
+	 * mà bỏ mất frame ERROR (xem {@code ConcurrentWebSocketSessionDecorator#close}).
+	 *
+	 * @param header dòng header xác thực; rỗng là Khách
+	 */
 	String connect(String header) {
-		return exchange("CONNECT\naccept-version:1.2\nhost:vosor\n" + (header.isEmpty() ? "" : header + "\n") + "\n");
+		String frame = exchange(
+				"CONNECT\naccept-version:1.2\nhost:vosor\n" + (header.isEmpty() ? "" : header + "\n") + "\n");
+		try {
+			Thread.sleep(50);
+		}
+		catch (InterruptedException ex) {
+			throw new IllegalStateException(ex);
+		}
+		return frame;
 	}
 
 	/** Chờ RECEIPT không dùng được vì simple broker không gửi; kiểm tra bằng tin nhắn nhận được. */

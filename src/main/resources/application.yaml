@@ -55,10 +55,6 @@ logging:
     org.springframework.modulith.events.core.DefaultEventPublicationRegistry: WARN
 
 management:
-  health:
-    mail:
-      # Máy chủ email lỗi không được làm Backend bị coi là hỏng (ASR-06)
-      enabled: false
   endpoints:
     web:
       exposure:

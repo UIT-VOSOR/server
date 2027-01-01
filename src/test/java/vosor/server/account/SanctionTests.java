@@ -122,11 +122,11 @@ class SanctionTests {
 		Login blocked = fixtures.account("VOLUNTEER");
 		fixtures.setStatus(blocked.id(), "BLOCKED");
 
-		age(first, "8 days", "0 days");
+		age(first, "8 days", "-1 minutes");
 		sanctions.clearExpiredWarnings();
 		assertThat(status()).isEqualTo("WARNED");
 
-		age(second, "8 days", "0 days");
+		age(second, "8 days", "-1 minutes");
 		sanctions.clearExpiredWarnings();
 		assertThat(status()).isEqualTo("NORMAL");
 		assertThat(status(blocked)).isEqualTo("BLOCKED");

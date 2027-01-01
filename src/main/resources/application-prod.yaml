@@ -1,4 +1,4 @@
-# Profile prod: PostgreSQL 17 trên VPS cùng Backend (C-TEC-06). Mọi giá trị lấy từ biến môi trường, không có mặc định.
+# Profile prod: các service trên Railway, Cloudflare đứng trước (C-TEC-08, C-TEC-10). Mọi giá trị lấy từ biến môi trường, không có mặc định.
 spring:
   datasource:
     url: ${POSTGRES_URL}
@@ -38,9 +38,11 @@ vosor:
     # Khóa ký token phiên, ít nhất 32 byte. Đổi khóa làm mọi phiên đang có mất hiệu lực
     token-secret: ${AUTH_TOKEN_SECRET}
   client-ip:
-    # Backend chỉ nhận request qua Cloudflare Tunnel (C-TEC-10) nên header CF-Connecting-IP đáng tin
+    # Từ chối request không có một trong hai khóa dưới đây, trừ health check (C-TEC-10)
     behind-cloudflare: true
-    # Khóa dùng chung với Web, để Server Component chuyển tiếp IP người dùng
+    # Khóa Cloudflare gắn vào header X-Vosor-Edge-Secret; đúng khóa thì mới tin CF-Connecting-IP
+    cloudflare-secret: ${CLOUDFLARE_ORIGIN_SECRET}
+    # Khóa dùng chung với Web: server Next.js gọi qua mạng riêng và chuyển tiếp IP người dùng
     web-proxy-secret: ${WEB_PROXY_SECRET}
   payment:
     # ZaloPay Sandbox, không dùng tiền thật (C-INT-01)

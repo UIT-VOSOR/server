@@ -40,8 +40,11 @@ class ResponseSchemaNullability implements ModelConverter, GlobalOpenApiCustomiz
 
 	private static final String NULL_TYPE = "null";
 
-	/** Tên schema → record sinh ra nó, ghi lại khi swagger-core dựng schema. */
-	private final Map<String, Class<?>> records = new ConcurrentHashMap<>();
+	/**
+	 * Tên schema → record sinh ra nó, ghi lại khi swagger-core dựng schema. Là static vì swagger-core giữ converter dùng
+	 * chung cho cả JVM: khi test nạp nhiều context, {@link #resolve} có thể chạy trên bean của context khác.
+	 */
+	private static final Map<String, Class<?>> RECORDS = new ConcurrentHashMap<>();
 
 	@Override
 	public @Nullable Schema<?> resolve(AnnotatedType type, ModelConverterContext context,
@@ -51,7 +54,7 @@ class ResponseSchemaNullability implements ModelConverter, GlobalOpenApiCustomiz
 			JavaType javaType = Json.mapper().constructType(type.getType());
 			String name = schema.get$ref() != null ? schemaName(schema.get$ref()) : schema.getName();
 			if (name != null && javaType.getRawClass().isRecord()) {
-				this.records.put(name, javaType.getRawClass());
+				RECORDS.put(name, javaType.getRawClass());
 			}
 		}
 		return schema;
@@ -64,7 +67,7 @@ class ResponseSchemaNullability implements ModelConverter, GlobalOpenApiCustomiz
 		}
 		Map<String, Schema> schemas = openApi.getComponents().getSchemas();
 		for (String name : responseSchemas(openApi, schemas)) {
-			Class<?> type = this.records.get(name);
+			Class<?> type = RECORDS.get(name);
 			Schema<?> schema = schemas.get(name);
 			if (type != null && schema.getProperties() != null) {
 				describe(schema, type);
