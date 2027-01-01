@@ -4,6 +4,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 /**
  * PostgreSQL trong container cho test: mỗi lần chạy có một CSDL sạch, Flyway dựng schema từ đầu.
@@ -16,7 +17,8 @@ public class TestcontainersConfiguration {
 	@ServiceConnection
 	PostgreSQLContainer postgresContainer() {
 		// Cùng bản PostgreSQL 17 với compose.yaml và VPS
-		return new PostgreSQLContainer("postgres:17-alpine");
+		return new PostgreSQLContainer(
+				DockerImageName.parse("pgvector/pgvector:pg17").asCompatibleSubstituteFor("postgres"));
 	}
 
 }
