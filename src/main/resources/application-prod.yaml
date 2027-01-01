@@ -4,11 +4,6 @@ spring:
     url: ${POSTGRES_URL}
     username: ${POSTGRES_USERNAME}
     password: ${POSTGRES_PASSWORD}
-  mail:
-    host: ${MAIL_HOST}
-    port: ${MAIL_PORT}
-    username: ${MAIL_USERNAME}
-    password: ${MAIL_PASSWORD}
 
 logging:
   file:
@@ -27,9 +22,10 @@ logging:
 
 vosor:
   mail:
-    delivery: smtp
+    delivery: resend
     # Tên miền phải được xác thực (SPF/DKIM) trên Resend
     from: ${MAIL_FROM}
+    resend-api-key: ${RESEND_API_KEY}
     # Link trong email trỏ tới Web, ví dụ https://vosor.brakenull.dev
     web-base-url: ${WEB_BASE_URL}
   cors:

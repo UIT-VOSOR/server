@@ -50,11 +50,8 @@ services:
       ZALOPAY_KEY2:
       ZALOPAY_CALLBACK_URL:
       MAIL_DELIVERY:
-      MAIL_HOST:
-      MAIL_PORT:
-      MAIL_USERNAME:
-      MAIL_PASSWORD:
       MAIL_FROM:
+      RESEND_API_KEY:
       WEB_BASE_URL:
     ports:
       - "${SERVER_PORT:-8080}:8080"
